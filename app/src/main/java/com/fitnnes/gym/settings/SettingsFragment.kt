@@ -106,6 +106,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val switchVibration = view.findViewById<SwitchCompat>(R.id.switchVibration)
         val switchVoice = view.findViewById<SwitchCompat>(R.id.switchVoice)
         val switchKeepScreenOn = view.findViewById<SwitchCompat>(R.id.switchKeepScreenOn)
+        val switchPauseAtPhaseEnd = view.findViewById<SwitchCompat>(R.id.switchPauseAtPhaseEnd)
         val switchDarkMode = view.findViewById<SwitchCompat>(R.id.switchDarkMode)
         val etCaloriesPerMinute = view.findViewById<EditText>(R.id.etCaloriesPerMinute)
         val btnSave = view.findViewById<TextView>(R.id.btnSaveSettings)
@@ -116,6 +117,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switchVibration.isChecked = AppPrefs.vibrationEnabled
         switchVoice.isChecked = AppPrefs.voiceAssistantEnabled
         switchKeepScreenOn.isChecked = AppPrefs.keepScreenOn
+        switchPauseAtPhaseEnd.isChecked = AppPrefs.pauseAtPhaseEnd
         switchDarkMode.isChecked = AppPrefs.darkModeEnabled
         etCaloriesPerMinute.setText(formatCalories(AppPrefs.caloriesPerMinute))
 
@@ -130,6 +132,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.keepScreenOn = isChecked
+        }
+        switchPauseAtPhaseEnd.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.pauseAtPhaseEnd = isChecked
         }
         switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.darkModeEnabled = isChecked

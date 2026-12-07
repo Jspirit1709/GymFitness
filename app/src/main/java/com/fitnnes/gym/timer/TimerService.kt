@@ -92,6 +92,9 @@ class TimerService : Service() {
     private var isRunning = false
     private var remainingTime = 0
     private var planElapsedSeconds = 0
+    // true cuando el tiempo de la fase terminó y, por el ajuste "Pausar al terminar
+    // cada fase", quedamos esperando que el usuario pulse play para avanzar.
+    private var waitingAtPhaseEnd = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var sessionStartElapsed = 0
@@ -252,6 +255,7 @@ class TimerService : Service() {
         currentPhase = step.phase
         isRunning = true
         isPaused = false
+        waitingAtPhaseEnd = false
         remainingTime = step.duration
         notifyState()
         announcePhase(step)
@@ -295,6 +299,15 @@ class TimerService : Service() {
                     // si el bridge falla del todo, la red de seguridad de 3 horas.
                     Log.d(TAG, "Paso YOUTUBE llegó a 00:00, esperando fin real del video")
                     startYoutubeSafetyTimer()
+                } else if (AppPrefs.pauseAtPhaseEnd) {
+                    // Ajuste "Pausar al terminar cada fase": en vez de avanzar solo al
+                    // siguiente ejercicio, nos quedamos pausados en 00:00 y esperamos
+                    // a que el usuario pulse play (resumeTimer) para continuar.
+                    Log.d(TAG, "Fase terminada, pausando (pauseAtPhaseEnd activado)")
+                    isRunning = false
+                    isPaused = true
+                    waitingAtPhaseEnd = true
+                    notifyState()
                 } else {
                     advanceStep()
                 }
@@ -394,6 +407,13 @@ class TimerService : Service() {
     }
 
     fun resumeTimer() {
+        // Si la fase ya terminó y quedamos esperando (pauseAtPhaseEnd), el play avanza
+        // al siguiente paso en vez de reanudar el mismo.
+        if (waitingAtPhaseEnd) {
+            waitingAtPhaseEnd = false
+            advanceStep()
+            return
+        }
         if (isPaused) {
             isPaused = false
             isRunning = true

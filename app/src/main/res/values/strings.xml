@@ -51,6 +51,7 @@
     <string name="settings_vibration">Vibración</string>
     <string name="settings_voice">Asistente de voz</string>
     <string name="settings_keep_screen_on">Mantener pantalla encendida</string>
+    <string name="settings_pause_at_phase_end">Pausar al terminar cada fase</string>
     <string name="settings_calories">Calorías por minuto (estimado)</string>
 
     <string name="new_exercise">Nuevo ejercicio</string>
