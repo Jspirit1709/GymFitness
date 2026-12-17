@@ -7,7 +7,7 @@ import android.app.NotificationManager
 import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.app.Service
-import android.app.usage.UsageStats.Event
+import android.app.usage.UsageEvents.Event
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
