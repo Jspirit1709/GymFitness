@@ -4,9 +4,10 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.app.Service
-import android.app.usage.UsageStats
+import android.app.usage.UsageStats.Event
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -14,7 +15,6 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
-import android.os.AppOpsManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -368,11 +368,11 @@ class AlarmService : LifecycleService() {
             val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val end = System.currentTimeMillis()
             val events = usm.queryEvents(end - 6000, end)
-            val ev = UsageStats.Event()
+            val ev = Event()
             var foreign = false
             while (events.hasNextEvent()) {
                 events.getNextEvent(ev)
-                if (ev.eventType == UsageStats.Event.ACTIVITY_RESUMED &&
+                if (ev.eventType == Event.ACTIVITY_RESUMED &&
                     ev.packageName != packageName &&
                     ev.packageName != "com.android.systemui" &&
                     ev.packageName != "android"
