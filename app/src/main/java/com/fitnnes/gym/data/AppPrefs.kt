@@ -48,4 +48,80 @@ object AppPrefs {
     var darkModeEnabled: Boolean
         get() = prefs.getBoolean("dark_mode_enabled", false)
         set(value) = prefs.edit().putBoolean("dark_mode_enabled", value).apply()
+
+    // ---------- Alarma de levantarse ----------
+
+    var alarmEnabled: Boolean
+        get() = prefs.getBoolean("alarm_enabled", false)
+        set(value) = prefs.edit().putBoolean("alarm_enabled", value).apply()
+
+    var alarmHour: Int
+        get() = prefs.getInt("alarm_hour", 7)
+        set(value) = prefs.edit().putInt("alarm_hour", value).apply()
+
+    var alarmMinute: Int
+        get() = prefs.getInt("alarm_minute", 0)
+        set(value) = prefs.edit().putInt("alarm_minute", value).apply()
+
+    /** Bitmask de días: bit 0 = lunes … bit 6 = domingo. 0 = todos los días. */
+    var alarmDaysMask: Int
+        get() = prefs.getInt("alarm_days_mask", 0)
+        set(value) = prefs.edit().putInt("alarm_days_mask", value).apply()
+
+    /** Si está activo, la alarma exige movimiento sostenido delante de la cámara. */
+    var alarmMotionEnabled: Boolean
+        get() = prefs.getBoolean("alarm_motion_enabled", true)
+        set(value) = prefs.edit().putBoolean("alarm_motion_enabled", value).apply()
+
+    /** Segundos de movimiento continuo necesarios para dar la alarma por satisfecha. */
+    var alarmMotionSeconds: Int
+        get() = prefs.getInt("alarm_motion_seconds", 5)
+        set(value) = prefs.edit().putInt("alarm_motion_seconds", value).apply()
+
+    /** Segundos que hay que mantener pulsado el botón para apagar la alarma a mano. */
+    var alarmHoldSeconds: Int
+        get() = prefs.getInt("alarm_hold_seconds", 10)
+        set(value) = prefs.edit().putInt("alarm_hold_seconds", value).apply()
+
+    /** Fija la pantalla (lock task) mientras suena la alarma. */
+    var alarmKiosk: Boolean
+        get() = prefs.getBoolean("alarm_kiosk", false)
+        set(value) = prefs.edit().putBoolean("alarm_kiosk", value).apply()
+
+    /** Frase de compromiso previo que se muestra al sonar la alarma. */
+    var alarmPrecommitment: String
+        get() = prefs.getString("alarm_precommitment", "") ?: ""
+        set(value) = prefs.edit().putString("alarm_precommitment", value).apply()
+
+    var alarmStreak: Int
+        get() = prefs.getInt("alarm_streak", 0)
+        set(value) = prefs.edit().putInt("alarm_streak", value).apply()
+
+    /** Clave "yyyy-MM-dd" del último día en que la alarma se dio por cumplida. */
+    var lastAlarmDoneKey: String
+        get() = prefs.getString("last_alarm_done_key", "") ?: ""
+        set(value) = prefs.edit().putString("last_alarm_done_key", value).apply()
+
+    /** Total de alarmas cumplidas (para estadísticas futuras). */
+    var alarmTotalDone: Int
+        get() = prefs.getInt("alarm_total_done", 0)
+        set(value) = prefs.edit().putInt("alarm_total_done", value).apply()
+
+    /**
+     * Marca la alarma del día como cumplida y actualiza la racha:
+     * si ayer también se cumplió, la racha sube; si no, vuelve a 1.
+     */
+    fun markAlarmDone() {
+        val today = dayKey(0)
+        if (lastAlarmDoneKey == today) return
+        alarmStreak = if (lastAlarmDoneKey == dayKey(-1)) alarmStreak + 1 else 1
+        lastAlarmDoneKey = today
+        alarmTotalDone = alarmTotalDone + 1
+    }
+
+    private fun dayKey(dayOffset: Int): String {
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.DAY_OF_YEAR, dayOffset)
+        return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(cal.time)
+    }
 }

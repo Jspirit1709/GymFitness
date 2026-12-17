@@ -1,7 +1,12 @@
 package com.fitnnes.gym.settings
 
+import android.app.AlarmManager
+import android.app.TimePickerDialog
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.EditText
@@ -10,10 +15,13 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.fitnnes.gym.R
+import com.fitnnes.gym.alarm.AlarmScheduler
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.data.Repository
+import com.google.android.material.chip.Chip
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
@@ -99,6 +107,17 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
     }
 
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                Toast.makeText(
+                    requireContext(),
+                    R.string.alarm_camera_permission_toast,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -112,6 +131,97 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val btnSave = view.findViewById<TextView>(R.id.btnSaveSettings)
         val rowImport = view.findViewById<TextView>(R.id.rowImportWorkouts)
         val rowExport = view.findViewById<TextView>(R.id.rowExportWorkouts)
+
+        // ---------- Alarma ----------
+        val switchAlarm = view.findViewById<SwitchCompat>(R.id.switchAlarm)
+        val tvAlarmTime = view.findViewById<TextView>(R.id.tvAlarmTime)
+        val chipDays = view.findViewById<View>(R.id.chipDays)
+        val switchAlarmMotion = view.findViewById<SwitchCompat>(R.id.switchAlarmMotion)
+        val etAlarmMotionSeconds = view.findViewById<EditText>(R.id.etAlarmMotionSeconds)
+        val switchAlarmKiosk = view.findViewById<SwitchCompat>(R.id.switchAlarmKiosk)
+        val etAlarmPrecommitment = view.findViewById<EditText>(R.id.etAlarmPrecommitment)
+        val tvAlarmStatus = view.findViewById<TextView>(R.id.tvAlarmStatus)
+
+        fun refreshAlarmUi() {
+            tvAlarmTime.text = String.format(
+                java.util.Locale.US, "%02d:%02d", AppPrefs.alarmHour, AppPrefs.alarmMinute
+            )
+            etAlarmMotionSeconds.setText(AppPrefs.alarmMotionSeconds.toString())
+            tvAlarmStatus.text = if (AppPrefs.alarmEnabled) {
+                getString(R.string.alarm_status_next, AlarmScheduler.nextTriggerLabel(requireContext())) +
+                    "  ·  " + getString(R.string.alarm_streak, AppPrefs.alarmStreak)
+            } else {
+                getString(R.string.alarm_status_off)
+            }
+        }
+
+        switchAlarm.isChecked = AppPrefs.alarmEnabled
+        switchAlarm.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.alarmEnabled = isChecked
+            if (isChecked) {
+                ensureExactAlarmPermission()
+                AlarmScheduler.schedule(requireContext())
+            } else {
+                AlarmScheduler.cancel(requireContext())
+            }
+            refreshAlarmUi()
+        }
+
+        tvAlarmTime.setOnClickListener {
+            TimePickerDialog(
+                requireContext(),
+                { _, hour, minute ->
+                    AppPrefs.alarmHour = hour
+                    AppPrefs.alarmMinute = minute
+                    AlarmScheduler.schedule(requireContext())
+                    refreshAlarmUi()
+                },
+                AppPrefs.alarmHour,
+                AppPrefs.alarmMinute,
+                true
+            ).show()
+        }
+
+        // Chips de días: índice 0..6 = lunes..domingo (mismo orden que alarmDaysMask).
+        val dayChips = (0 until chipDays.childCount)
+            .mapNotNull { chipDays.getChildAt(it) as? Chip }
+        val initialMask = AppPrefs.alarmDaysMask
+        dayChips.forEachIndexed { index, chip ->
+            chip.isChecked = initialMask == 0 || (initialMask and (1 shl index)) != 0
+            chip.setOnCheckedChangeListener { _, isChecked ->
+                var mask = AppPrefs.alarmDaysMask
+                mask = if (isChecked) mask or (1 shl index) else mask and (1 shl index).inv()
+                if (mask == 0) {
+                    // Evita dejar la alarma sin ningún día: la máscara 0 significa
+                    // "todos los días" en el scheduler, no "ninguno".
+                    chip.isChecked = true
+                    return@setOnCheckedChangeListener
+                }
+                AppPrefs.alarmDaysMask = mask
+                AlarmScheduler.schedule(requireContext())
+                refreshAlarmUi()
+            }
+        }
+
+        switchAlarmMotion.isChecked = AppPrefs.alarmMotionEnabled
+        switchAlarmMotion.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.alarmMotionEnabled = isChecked
+            if (isChecked &&
+                ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.CAMERA)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+            }
+        }
+
+        switchAlarmKiosk.isChecked = AppPrefs.alarmKiosk
+        switchAlarmKiosk.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.alarmKiosk = isChecked
+        }
+
+        etAlarmPrecommitment.setText(AppPrefs.alarmPrecommitment)
+
+        refreshAlarmUi()
 
         switchSound.isChecked = AppPrefs.soundEnabled
         switchVibration.isChecked = AppPrefs.vibrationEnabled
@@ -158,7 +268,37 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 return@setOnClickListener
             }
             AppPrefs.caloriesPerMinute = kcal
+
+            val motionSeconds = etAlarmMotionSeconds.text.toString().toIntOrNull()
+            if (motionSeconds != null && motionSeconds in 1..120) {
+                AppPrefs.alarmMotionSeconds = motionSeconds
+            }
+            AppPrefs.alarmPrecommitment = etAlarmPrecommitment.text.toString().trim()
+
             Toast.makeText(requireContext(), R.string.save, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * En Android 12+ el permiso SCHEDULE_EXACT_ALARM puede estar revocado y la
+     * alarma sonaría con retraso. Si falta, abrimos la pantalla de ajustes
+     * del sistema para que el usuario lo conceda.
+     */
+    private fun ensureExactAlarmPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val am = requireContext().getSystemService(android.content.Context.ALARM_SERVICE) as? AlarmManager
+            ?: return
+        if (am.canScheduleExactAlarms()) return
+        Toast.makeText(requireContext(), R.string.alarm_exact_permission_toast, Toast.LENGTH_LONG).show()
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:${requireContext().packageName}")
+                )
+            )
+        } catch (e: Exception) {
+            Log.w("SettingsFragment", "No se pudo abrir ajustes de alarmas exactas", e)
         }
     }
 
