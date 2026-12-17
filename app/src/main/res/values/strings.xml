@@ -125,4 +125,10 @@
     <string name="alarm_camera_denied_hint">Sin permiso de cámara: solo podrás apagarla manteniendo pulsado</string>
     <string name="alarm_hold_only_hint">Apágala manteniendo pulsado el botón</string>
     <string name="alarm_hold_label">Mantén pulsado %1$d s</string>
+    <string name="alarm_battery_opt">Ignorar optimización de batería</string>
+    <string name="alarm_usage_access">Acceso de uso (detecta si te vas)</string>
+    <string name="alarm_dnd_access">Acceso a No molestar</string>
+    <string name="alarm_perm_status">Batería: %1$s · Uso: %2$s · DND: %3$s</string>
+    <string name="alarm_perm_yes">sí</string>
+    <string name="alarm_perm_no">no</string>
 </resources>

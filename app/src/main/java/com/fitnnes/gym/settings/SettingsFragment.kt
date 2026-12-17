@@ -1,11 +1,16 @@
 package com.fitnnes.gym.settings
 
 import android.app.AlarmManager
+import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.app.TimePickerDialog
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import android.view.View
@@ -141,6 +146,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val switchAlarmKiosk = view.findViewById<SwitchCompat>(R.id.switchAlarmKiosk)
         val etAlarmPrecommitment = view.findViewById<EditText>(R.id.etAlarmPrecommitment)
         val tvAlarmStatus = view.findViewById<TextView>(R.id.tvAlarmStatus)
+        val rowBatteryOpt = view.findViewById<TextView>(R.id.rowBatteryOptimization)
+        val rowUsageAccess = view.findViewById<TextView>(R.id.rowUsageAccess)
+        val rowDndAccess = view.findViewById<TextView>(R.id.rowDndAccess)
+        val tvAlarmPermissionsStatus = view.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
 
         fun refreshAlarmUi() {
             tvAlarmTime.text = String.format(
@@ -221,7 +230,27 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         etAlarmPrecommitment.setText(AppPrefs.alarmPrecommitment)
 
+        rowBatteryOpt.setOnClickListener {
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${requireContext().packageName}")
+                    )
+                )
+            }.onFailure {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+        rowUsageAccess.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+        rowDndAccess.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+
         refreshAlarmUi()
+        refreshAlarmPermissionsStatus(tvAlarmPermissionsStatus)
 
         switchSound.isChecked = AppPrefs.soundEnabled
         switchVibration.isChecked = AppPrefs.vibrationEnabled
@@ -277,6 +306,48 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
             Toast.makeText(requireContext(), R.string.save, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view?.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
+            ?.let { refreshAlarmPermissionsStatus(it) }
+    }
+
+    private fun refreshAlarmPermissionsStatus(tv: TextView) {
+        val ctx = requireContext()
+        val yes = getString(R.string.alarm_perm_yes)
+        val no = getString(R.string.alarm_perm_no)
+        tv.text = getString(
+            R.string.alarm_perm_status,
+            if (isIgnoringBatteryOptimizations(ctx)) yes else no,
+            if (hasUsageAccess(ctx)) yes else no,
+            if (hasDndAccess(ctx)) yes else no
+        )
+    }
+
+    private fun isIgnoringBatteryOptimizations(ctx: Context): Boolean {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }
+
+    private fun hasUsageAccess(ctx: Context): Boolean {
+        return try {
+            val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                ctx.packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun hasDndAccess(ctx: Context): Boolean {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        return nm.isNotificationPolicyAccessGranted
     }
 
     /**

@@ -6,6 +6,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.usage.UsageStats
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -14,10 +16,12 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.media.VibrationEffect
 import android.media.Vibrator
+import android.os.AppOpsManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.camera.core.CameraSelector
@@ -51,6 +55,8 @@ class AlarmService : LifecycleService() {
         const val ACTION_STOP = "com.fitnnes.gym.alarm.action.STOP"
         const val CHANNEL_ALARM = "alarm_channel"
         private const val NOTIFICATION_ID = 42
+        /** ID aparte para re-lanzar la pantalla si el usuario se va a otra app. */
+        private const val NOTIFICATION_ID_WATCHDOG = 43
         private const val TAG = "AlarmService"
 
         /** Umbral de diferencia media de luminancia (0..1) para contar "movimiento". */
@@ -61,6 +67,10 @@ class AlarmService : LifecycleService() {
         private const val MOTION_ACTIVE_WINDOW_MS = 800L
         /** Cada cuánto sube un paso el volumen de alarma. */
         private const val VOLUME_STEP_MS = 4000L
+        /** Cada cuánto el watchdog revisa si el usuario abrió otra app. */
+        private const val WATCHDOG_TICK_MS = 2500L
+        /** Cada cuánto se puede re-lanzar la pantalla como máximo (anti-spam). */
+        private const val WATCHDOG_REPOST_MS = 5000L
         /** WakeLock de seguridad: se libera solo a los 15 min si algo falla. */
         private const val WAKELOCK_TIMEOUT_MS = 15 * 60 * 1000L
 
@@ -96,6 +106,8 @@ class AlarmService : LifecycleService() {
     private var motionAccumMs = 0L
     private var volumeRunnable: Runnable? = null
     private var motionTick: Runnable? = null
+    private var watchdogTick: Runnable? = null
+    private var lastWatchdogRepostMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -127,6 +139,7 @@ class AlarmService : LifecycleService() {
         startSound()
         bindCameraIfAllowed()
         startMotionTicker()
+        startUsageWatchdog()
         notifyListener(motionActive = false)
     }
 
@@ -188,6 +201,7 @@ class AlarmService : LifecycleService() {
         wakeLock = null
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIFICATION_ID)
+        nm.cancel(NOTIFICATION_ID_WATCHDOG)
         if (Build.VERSION.SDK_INT >= 24) {
             stopForeground(Service.STOP_FOREGROUND_REMOVE)
         } else {
@@ -306,6 +320,81 @@ class AlarmService : LifecycleService() {
         val cb = listener ?: return
         val uiHandler = Handler(Looper.getMainLooper())
         uiHandler.post { cb(motionActive, AppPrefs.alarmStreak, isRinging) }
+    }
+
+    // ---------- Watchdog "te fuiste" (UsageStats) ----------
+
+    /**
+     * Si el usuario concedió "Acceso de uso" en ajustes, revisamos cada
+     * WATCHDOG_TICK_MS qué apps se pusieron en primer plano. Si aparece una
+     * que no es la nuestra ni el sistema (keyguard/launcher de sistema),
+     * re-publicamos la notificación full-screen para traer AlarmActivity
+     * de vuelta por encima.
+     *
+     * Sin ese permiso esto simplemente no corre: la alarma sigue sonando.
+     */
+    private fun startUsageWatchdog() {
+        if (!hasUsageStatsAccess()) {
+            Log.i(TAG, "Sin acceso de uso: watchdog de 'te fuiste' desactivado")
+            return
+        }
+        watchdogTick = object : Runnable {
+            override fun run() {
+                if (!isRinging) return
+                if (foreignAppResumed()) {
+                    repostFullScreen()
+                }
+                handler.postDelayed(this, WATCHDOG_TICK_MS)
+            }
+        }?.also { handler.postDelayed(it, WATCHDOG_TICK_MS) }
+    }
+
+    private fun hasUsageStatsAccess(): Boolean {
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** true si en los últimos segundos se resumió una app ajena a la alarma. */
+    private fun foreignAppResumed(): Boolean {
+        return try {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val end = System.currentTimeMillis()
+            val events = usm.queryEvents(end - 6000, end)
+            val ev = UsageStats.Event()
+            var foreign = false
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                if (ev.eventType == UsageStats.Event.ACTIVITY_RESUMED &&
+                    ev.packageName != packageName &&
+                    ev.packageName != "com.android.systemui" &&
+                    ev.packageName != "android"
+                ) {
+                    foreign = true
+                    break
+                }
+            }
+            foreign
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Re-publica la notificación full-screen (id distinto => re-dispara el intent). */
+    private fun repostFullScreen() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastWatchdogRepostMs < WATCHDOG_REPOST_MS) return
+        lastWatchdogRepostMs = now
+        Log.w(TAG, "Se detectó otra app en primer plano: relanzando alarma")
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID_WATCHDOG, buildNotification())
     }
 
     // ---------- Notificación full-screen ----------
