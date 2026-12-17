@@ -14,6 +14,7 @@ import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
@@ -140,7 +141,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // ---------- Alarma ----------
         val switchAlarm = view.findViewById<SwitchCompat>(R.id.switchAlarm)
         val tvAlarmTime = view.findViewById<TextView>(R.id.tvAlarmTime)
-        val chipDays = view.findViewById<View>(R.id.chipDays)
+        val chipDays = view.findViewById<ViewGroup>(R.id.chipDays)
         val switchAlarmMotion = view.findViewById<SwitchCompat>(R.id.switchAlarmMotion)
         val etAlarmMotionSeconds = view.findViewById<EditText>(R.id.etAlarmMotionSeconds)
         val switchAlarmKiosk = view.findViewById<SwitchCompat>(R.id.switchAlarmKiosk)

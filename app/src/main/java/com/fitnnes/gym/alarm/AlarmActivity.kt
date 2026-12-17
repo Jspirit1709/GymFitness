@@ -153,9 +153,8 @@ class AlarmActivity : AppCompatActivity() {
             future.addListener({
                 runCatching {
                     val provider = future.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
+                    val preview = Preview.Builder().build()
+                    preview.setSurfaceProvider(previewView.surfaceProvider)
                     // No llamamos unbindAll(): eso soltaría también el ImageAnalysis
                     // que tiene el AlarmService. CameraX comparte la cámara entre
                     // ambos use cases sin problema.

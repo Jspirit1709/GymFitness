@@ -14,8 +14,6 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
-import android.media.VibrationEffect
-import android.media.Vibrator
 import android.os.AppOpsManager
 import android.os.Build
 import android.os.Handler
@@ -23,6 +21,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
