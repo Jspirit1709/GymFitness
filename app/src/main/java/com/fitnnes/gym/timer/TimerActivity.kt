@@ -74,6 +74,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var rootLayout: View
     private lateinit var planInfoLayout: View
     private lateinit var cornerPreview: PreviewView
+    private lateinit var btnToggleCamera: TextView
 
     private val cameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -127,6 +128,11 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         soundOn = AppPrefs.soundEnabled
         setupViews()
         cornerPreview = findViewById(R.id.cornerCameraPreview)
+        btnToggleCamera = findViewById(R.id.btnToggleCamera)
+        btnToggleCamera.setOnClickListener {
+            AppPrefs.cornerCameraEnabled = !AppPrefs.cornerCameraEnabled
+            refreshCornerCamera()
+        }
         loadIntentData()
         bindAndStartService()
     }
@@ -626,8 +632,10 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     }
 
     private fun refreshCornerCamera() {
+        btnToggleCamera.alpha = if (AppPrefs.cornerCameraEnabled) 1f else 0.35f
         if (!AppPrefs.cornerCameraEnabled) {
             cornerPreview.visibility = View.GONE
+            CornerCamera.detach()
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
