@@ -52,6 +52,41 @@ object AlarmScheduler {
         am.cancel(firePendingIntent(context.applicationContext))
     }
 
+    /**
+     * Programa una alarma de prueba que suena en [delaySeconds]. Usa un
+     * PendingIntent distinto para no pisar la alarma real programada.
+     */
+    fun scheduleTest(context: Context, delaySeconds: Int) {
+        val appContext = context.applicationContext
+        val am = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(appContext, AlarmReceiver::class.java).setAction(ACTION_FIRE)
+        val pi = PendingIntent.getBroadcast(
+            appContext, REQUEST_CODE_TEST, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val triggerAt = System.currentTimeMillis() + delaySeconds * 1000L
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        }
+    }
+
+    private const val REQUEST_CODE_TEST = 1002
+
+    /** Hora configurada en formato 12h con AM/PM (ej. "07:30 a. m."). */
+    fun alarmTimeLabel(): String {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, AppPrefs.alarmHour)
+            set(Calendar.MINUTE, AppPrefs.alarmMinute)
+        }
+        return SimpleDateFormat("hh:mm a", Locale.getDefault()).format(cal.time)
+    }
+
     private fun firePendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).setAction(ACTION_FIRE)
         return PendingIntent.getBroadcast(
@@ -108,7 +143,6 @@ object AlarmScheduler {
     fun nextTriggerLabel(context: Context): String {
         val cal = Calendar.getInstance().apply { timeInMillis = computeNextTriggerAt() }
         val date = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(cal.time)
-        val time = String.format(Locale.US, "%02d:%02d", AppPrefs.alarmHour, AppPrefs.alarmMinute)
-        return "$date · $time"
+        return "$date · ${alarmTimeLabel()}"
     }
 }

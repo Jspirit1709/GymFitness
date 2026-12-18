@@ -1,6 +1,8 @@
 package com.fitnnes.gym.timer
 
+import android.Manifest
 import android.content.*
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import android.net.Uri
@@ -19,9 +21,12 @@ import android.widget.MediaController
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.VideoView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import com.fitnnes.gym.R
+import com.fitnnes.gym.camera.CornerCamera
 import com.bumptech.glide.Glide
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.data.MediaUtils
@@ -68,6 +73,12 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var btnCloseMedia: ImageButton
     private lateinit var rootLayout: View
     private lateinit var planInfoLayout: View
+    private lateinit var cornerPreview: PreviewView
+
+    private val cameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshCornerCamera()
+        }
 
     private var exercise: Exercise? = null
     private var exercisePlan: ExercisePlan? = null
@@ -115,6 +126,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         }
         soundOn = AppPrefs.soundEnabled
         setupViews()
+        cornerPreview = findViewById(R.id.cornerCameraPreview)
         loadIntentData()
         bindAndStartService()
     }
@@ -603,7 +615,33 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         finish()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshCornerCamera()
+    }
+
+    override fun onPause() {
+        CornerCamera.detach()
+        super.onPause()
+    }
+
+    private fun refreshCornerCamera() {
+        if (!AppPrefs.cornerCameraEnabled) {
+            cornerPreview.visibility = View.GONE
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            CornerCamera.attach(this, cornerPreview)
+        } else {
+            cornerPreview.visibility = View.GONE
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     override fun onDestroy() {
+        CornerCamera.detach()
         if (isBound) {
             unbindService(this)
             isBound = false

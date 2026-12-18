@@ -151,11 +151,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val rowUsageAccess = view.findViewById<TextView>(R.id.rowUsageAccess)
         val rowDndAccess = view.findViewById<TextView>(R.id.rowDndAccess)
         val tvAlarmPermissionsStatus = view.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
+        val switchCornerCamera = view.findViewById<SwitchCompat>(R.id.switchCornerCamera)
+        val btnTestAlarm = view.findViewById<TextView>(R.id.btnTestAlarm)
 
         fun refreshAlarmUi() {
-            tvAlarmTime.text = String.format(
-                java.util.Locale.US, "%02d:%02d", AppPrefs.alarmHour, AppPrefs.alarmMinute
-            )
+            tvAlarmTime.text = AlarmScheduler.alarmTimeLabel()
             etAlarmMotionSeconds.setText(AppPrefs.alarmMotionSeconds.toString())
             tvAlarmStatus.text = if (AppPrefs.alarmEnabled) {
                 getString(R.string.alarm_status_next, AlarmScheduler.nextTriggerLabel(requireContext())) +
@@ -188,7 +188,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 },
                 AppPrefs.alarmHour,
                 AppPrefs.alarmMinute,
-                true
+                false // formato 12h con AM/PM
             ).show()
         }
 
@@ -248,6 +248,20 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         rowDndAccess.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+
+        switchCornerCamera.isChecked = AppPrefs.cornerCameraEnabled
+        switchCornerCamera.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.cornerCameraEnabled = isChecked
+        }
+
+        btnTestAlarm.setOnClickListener {
+            AlarmScheduler.scheduleTest(requireContext(), 15)
+            Toast.makeText(
+                requireContext(),
+                R.string.alarm_test_scheduled,
+                Toast.LENGTH_LONG
+            ).show()
         }
 
         refreshAlarmUi()

@@ -107,6 +107,11 @@ object AppPrefs {
         get() = prefs.getInt("alarm_total_done", 0)
         set(value) = prefs.edit().putInt("alarm_total_done", value).apply()
 
+    /** Mini preview de cámara en la esquina mientras se usa la app. */
+    var cornerCameraEnabled: Boolean
+        get() = prefs.getBoolean("corner_camera_enabled", true)
+        set(value) = prefs.edit().putBoolean("corner_camera_enabled", value).apply()
+
     /**
      * Marca la alarma del día como cumplida y actualiza la racha:
      * si ayer también se cumplió, la racha sube; si no, vuelve a 1.

@@ -131,4 +131,7 @@
     <string name="alarm_perm_status">Batería: %1$s · Uso: %2$s · DND: %3$s</string>
     <string name="alarm_perm_yes">sí</string>
     <string name="alarm_perm_no">no</string>
+    <string name="settings_corner_camera">Cámara en la esquina (mientras usas la app)</string>
+    <string name="alarm_test_button">Probar alarma en 15 segundos</string>
+    <string name="alarm_test_scheduled">Alarma de prueba programada: sonará en 15 segundos</string>
 </resources>
