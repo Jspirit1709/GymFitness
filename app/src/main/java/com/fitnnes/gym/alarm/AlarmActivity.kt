@@ -78,6 +78,9 @@ class AlarmActivity : AppCompatActivity() {
             androidx.core.content.ContextCompat.startForegroundService(
                 this, AlarmService.startIntent(this)
             )
+            // Rearma la siguiente ocurrencia ya: si el proceso muere después,
+            // la alarma de mañana/semana que viene sigue programada.
+            AlarmScheduler.schedule(this)
         }
 
         bindViews()

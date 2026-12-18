@@ -26,10 +26,9 @@ object AlarmScheduler {
     fun schedule(context: Context) {
         val appContext = context.applicationContext
         val am = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pi = firePendingIntent(appContext)
 
         if (!AppPrefs.alarmEnabled) {
-            am.cancel(pi)
+            cancel(context)
             return
         }
 
@@ -72,8 +71,21 @@ object AlarmScheduler {
     }
 
     fun cancel(context: Context) {
-        val am = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        am.cancel(firePendingIntent(context.applicationContext))
+        val appContext = context.applicationContext
+        val am = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        // Cancela ambos caminos: el PendingIntent de activity (setAlarmClock)
+        // y el broadcast (fallback por notificación).
+        am.cancel(operationPendingIntent(appContext))
+        am.cancel(firePendingIntent(appContext))
+    }
+
+    private fun operationPendingIntent(context: Context): PendingIntent {
+        return PendingIntent.getActivity(
+            context, REQUEST_CODE,
+            Intent(context, AlarmActivity::class.java)
+                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     /**

@@ -271,56 +271,63 @@
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay0"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="L" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay1"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="M" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay2"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="X" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay3"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="J" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay4"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="V" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay5"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
                     android:text="S" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDay6"
                     style="@style/Chip.Filter"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:text="D" />
             </LinearLayout>
 
