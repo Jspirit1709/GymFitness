@@ -34,6 +34,11 @@ import java.util.Locale
  */
 class AlarmActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_FROM_ALARM = "com.fitnnes.gym.alarm.FROM_ALARM"
+        const val EXTRA_TEST = "com.fitnnes.gym.alarm.TEST"
+    }
+
     private lateinit var tvClock: TextView
     private lateinit var tvStreak: TextView
     private lateinit var tvMotionStatus: TextView
@@ -66,6 +71,15 @@ class AlarmActivity : AppCompatActivity() {
         )
 
         setContentView(R.layout.activity_alarm)
+
+        // Si llegamos por setAlarmClock la activity se abrió sola: hay que
+        // arrancar el servicio que pone el sonido, la vibración y la cámara.
+        if (intent.getBooleanExtra(EXTRA_FROM_ALARM, false)) {
+            androidx.core.content.ContextCompat.startForegroundService(
+                this, AlarmService.startIntent(this)
+            )
+        }
+
         bindViews()
         setupHoldButton()
 
@@ -122,7 +136,7 @@ class AlarmActivity : AppCompatActivity() {
         // (p. ej. se cumplió justo antes), cerramos la pantalla.
         holdHandler.postDelayed({
             if (!AlarmService.isRinging && !isFinishing) finish()
-        }, 1500)
+        }, 3000)
     }
 
     private fun bindViews() {

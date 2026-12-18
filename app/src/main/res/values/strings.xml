@@ -104,7 +104,7 @@
     <string name="settings_alarm_enable">Alarma de levantarse</string>
     <string name="alarm_time_label">Hora</string>
     <string name="alarm_days_label">Días</string>
-    <string name="alarm_motion">Verificar con cámara (anti-trampa)</string>
+    <string name="alarm_motion">Verificar movimiento (cámara + ejercicio)</string>
     <string name="alarm_motion_seconds">Segundos de movimiento</string>
     <string name="alarm_kiosk">Modo kiosco (fijar pantalla al sonar)</string>
     <string name="alarm_precommitment">Compromiso previo</string>
@@ -121,7 +121,7 @@
     <string name="alarm_streak">Racha: %1$d días</string>
     <string name="alarm_motion_searching">Detectando movimiento…</string>
     <string name="alarm_motion_found">¡Movimiento detectado!</string>
-    <string name="alarm_motion_hint">Muévete delante de la cámara para apagarla sola</string>
+    <string name="alarm_motion_hint">Haz sentadillas o muévete para apagarla sola</string>
     <string name="alarm_camera_denied_hint">Sin permiso de cámara: solo podrás apagarla manteniendo pulsado</string>
     <string name="alarm_hold_only_hint">Apágala manteniendo pulsado el botón</string>
     <string name="alarm_hold_label">Mantén pulsado %1$d s</string>

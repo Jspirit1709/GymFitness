@@ -103,6 +103,12 @@ class AlarmService : LifecycleService() {
     // Escrito desde el hilo del analizador de CameraX, leído en el principal.
     @Volatile
     private var motionActiveUntil = 0L
+
+    // Escrito desde el hilo del sensor, leído en el ticker principal.
+    @Volatile
+    private var exerciseActiveUntil = 0L
+
+    private var exerciseDetector: ExerciseMotionDetector? = null
     private var motionAccumMs = 0L
     private var volumeRunnable: Runnable? = null
     private var motionTick: Runnable? = null
@@ -138,6 +144,7 @@ class AlarmService : LifecycleService() {
         acquireWakeLock()
         startSound()
         bindCameraIfAllowed()
+        startExerciseDetector()
         startMotionTicker()
         startUsageWatchdog()
         notifyListener(motionActive = false)
@@ -197,6 +204,8 @@ class AlarmService : LifecycleService() {
         runCatching { vibrator?.cancel() }
         runCatching { cameraProvider?.unbindAll() }
         cameraProvider = null
+        runCatching { exerciseDetector?.stop() }
+        exerciseDetector = null
         runCatching { wakeLock?.let { if (it.isHeld) it.release() } }
         wakeLock = null
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -287,6 +296,20 @@ class AlarmService : LifecycleService() {
         }
     }
 
+    /**
+     * Acelerómetro: detecta movimiento periódico tipo ejercicio (sentadilla,
+     * flexión). Se suma como segunda fuente: la alarma se apaga si la cámara
+     * ve movimiento sostenido O si el acelerómetro detecta ejercicio.
+     */
+    private fun startExerciseDetector() {
+        if (!AppPrefs.alarmMotionEnabled) return
+        exerciseDetector = ExerciseMotionDetector(this) { active ->
+            if (active) {
+                exerciseActiveUntil = SystemClock.elapsedRealtime() + MOTION_ACTIVE_WINDOW_MS
+            }
+        }.also { it.start() }
+    }
+
     /** Llamado desde el hilo del analizador de CameraX. */
     private fun onMotionScore(score: Float) {
         if (score > MOTION_SCORE_THRESHOLD) {
@@ -299,7 +322,7 @@ class AlarmService : LifecycleService() {
             override fun run() {
                 if (!isRinging) return
                 val now = SystemClock.elapsedRealtime()
-                val active = now < motionActiveUntil
+                val active = now < motionActiveUntil || now < exerciseActiveUntil
                 if (active) {
                     motionAccumMs += MOTION_TICK_MS
                     if (motionAccumMs >= AppPrefs.alarmMotionSeconds * 1000L) {

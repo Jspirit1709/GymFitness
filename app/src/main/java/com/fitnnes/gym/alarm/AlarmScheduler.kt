@@ -34,6 +34,30 @@ object AlarmScheduler {
         }
 
         val triggerAt = computeNextTriggerAt()
+
+        // setAlarmClock es el mismo mecanismo que usan las apps de reloj:
+        // el sistema lanza la pantalla de alarma ella sola, por encima del
+        // bloqueo, sin depender de canales de notificación ni del permiso
+        // de alarmas exactas. Es la vía más fiable en Android.
+        val showIntent = PendingIntent.getActivity(
+            appContext, 0,
+            Intent(appContext, AlarmActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val operation = PendingIntent.getActivity(
+            appContext, REQUEST_CODE,
+            Intent(appContext, AlarmActivity::class.java)
+                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), operation)
+            return
+        } catch (e: Exception) {
+            // Fallback: camino clásico por notificación full-screen.
+        }
+
+        val pi = firePendingIntent(appContext)
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         try {
             if (canExact) {
@@ -65,13 +89,22 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerAt = System.currentTimeMillis() + delaySeconds * 1000L
+        // La prueba usa el mismo camino real: setAlarmClock -> AlarmActivity.
+        val showIntent = PendingIntent.getActivity(
+            appContext, 0,
+            Intent(appContext, AlarmActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val operation = PendingIntent.getActivity(
+            appContext, REQUEST_CODE_TEST,
+            Intent(appContext, AlarmActivity::class.java)
+                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true)
+                .putExtra(AlarmActivity.EXTRA_TEST, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            }
-        } catch (e: SecurityException) {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), operation)
+        } catch (e: Exception) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
         }
     }
