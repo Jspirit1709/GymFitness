@@ -280,9 +280,10 @@ class AlarmService : LifecycleService() {
                         MotionAnalyzer { score -> onMotionScore(score) }
                     )
                     cameraProvider = provider
+                    val front = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
                     provider.bindToLifecycle(
                         this,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
                         analysis
                     )
                 } catch (e: Exception) {

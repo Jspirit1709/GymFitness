@@ -100,17 +100,17 @@
     <string name="export_success">Entrenamientos exportados correctamente</string>
     <string name="export_error">No se pudo exportar el archivo</string>
 
-    <string name="alarm_section">ALARMA DE LEVANTARSE</string>
-    <string name="settings_alarm_enable">Alarma de levantarse</string>
+    <string name="alarm_section">ABRIR SOLA CON LOS EJERCICIOS</string>
+    <string name="settings_alarm_enable">Abrir la app sola</string>
     <string name="alarm_time_label">Hora</string>
-    <string name="alarm_days_label">Días</string>
+    <string name="alarm_days_label">Días en que se abre sola (toca para marcar)</string>
     <string name="alarm_motion">Verificar movimiento (cámara + ejercicio)</string>
     <string name="alarm_motion_seconds">Segundos de movimiento</string>
     <string name="alarm_kiosk">Modo kiosco (fijar pantalla al sonar)</string>
     <string name="alarm_precommitment">Compromiso previo</string>
     <string name="alarm_precommitment_hint">Frase que verás al sonar. Ej: Hoy entreno llueva o truene</string>
     <string name="alarm_status_next">Próxima: %1$s</string>
-    <string name="alarm_status_off">Alarma desactivada</string>
+    <string name="alarm_status_off">Apertura automática desactivada</string>
     <string name="alarm_exact_permission_toast">Para que suene a la hora exacta, activa "Alarmas y recordatorios" en los ajustes del sistema</string>
     <string name="alarm_camera_permission_toast">Se necesita la cámara para verificar que te levantaste</string>
     <string name="alarm_channel_name">Alarma de levantarse</string>
@@ -125,13 +125,18 @@
     <string name="alarm_camera_denied_hint">Sin permiso de cámara: solo podrás apagarla manteniendo pulsado</string>
     <string name="alarm_hold_only_hint">Apágala manteniendo pulsado el botón</string>
     <string name="alarm_hold_label">Mantén pulsado %1$d s</string>
-    <string name="alarm_battery_opt">Ignorar optimización de batería</string>
-    <string name="alarm_usage_access">Acceso de uso (detecta si te vas)</string>
-    <string name="alarm_dnd_access">Acceso a No molestar</string>
-    <string name="alarm_perm_status">Batería: %1$s · Uso: %2$s · DND: %3$s</string>
+    <string name="alarm_battery_opt">Batería: sin restricciones</string>
+    <string name="alarm_usage_access">Acceso de uso de esta app</string>
+    <string name="alarm_dnd_access">No molestar de esta app</string>
+    <string name="alarm_notifications">Notificaciones de esta app</string>
+    <string name="alarm_fullscreen">Mostrar encima de la pantalla bloqueada</string>
+    <string name="alarm_app_settings">Ajustes de GymFitness</string>
+    <string name="alarm_perm_hint_list">Busca «GymFitness Timer» en la lista y actívalo</string>
+    <string name="alarm_perm_hint_battery">Entra en Batería y elige Sin restricciones</string>
+    <string name="alarm_perm_status">Batería: %1$s\nUso: %2$s\nNo molestar: %3$s\nAlarmas: %4$s\nNotificaciones: %5$s\nEncima del bloqueo: %6$s\nCámara: %7$s</string>
     <string name="alarm_perm_yes">sí</string>
     <string name="alarm_perm_no">no</string>
     <string name="settings_corner_camera">Cámara en la esquina (mientras usas la app)</string>
-    <string name="alarm_test_button">Probar alarma en 15 segundos</string>
-    <string name="alarm_test_scheduled">Alarma de prueba programada: sonará en 15 segundos</string>
+    <string name="alarm_test_button">Probar apertura en 15 segundos</string>
+    <string name="alarm_test_scheduled">Prueba lista: en 15 segundos se abre sola en tus ejercicios</string>
 </resources>

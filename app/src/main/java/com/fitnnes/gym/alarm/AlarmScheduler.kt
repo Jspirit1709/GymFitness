@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.fitnnes.gym.data.AppPrefs
+import com.fitnnes.gym.menu.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -34,19 +35,16 @@ object AlarmScheduler {
 
         val triggerAt = computeNextTriggerAt()
 
-        // setAlarmClock es el mismo mecanismo que usan las apps de reloj:
-        // el sistema lanza la pantalla de alarma ella sola, por encima del
-        // bloqueo, sin depender de canales de notificación ni del permiso
-        // de alarmas exactas. Es la vía más fiable en Android.
+        // setAlarmClock abre la app sola, por encima del bloqueo, en la
+        // lista de ejercicios. No hace falta pulsar nada para entrar.
         val showIntent = PendingIntent.getActivity(
             appContext, 0,
-            Intent(appContext, AlarmActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
+            openWorkoutsIntent(appContext),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val operation = PendingIntent.getActivity(
             appContext, REQUEST_CODE,
-            Intent(appContext, AlarmActivity::class.java)
-                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true),
+            openWorkoutsIntent(appContext),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
@@ -82,10 +80,16 @@ object AlarmScheduler {
     private fun operationPendingIntent(context: Context): PendingIntent {
         return PendingIntent.getActivity(
             context, REQUEST_CODE,
-            Intent(context, AlarmActivity::class.java)
-                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true),
+            openWorkoutsIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    /** Abre Inicio → Entrenamientos, encima del bloqueo, sin pasos extra. */
+    fun openWorkoutsIntent(context: Context): Intent {
+        return Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_OPEN_WORKOUTS, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 
     /**
@@ -101,17 +105,15 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerAt = System.currentTimeMillis() + delaySeconds * 1000L
-        // La prueba usa el mismo camino real: setAlarmClock -> AlarmActivity.
+        // La prueba usa el mismo camino real: setAlarmClock abre los ejercicios.
         val showIntent = PendingIntent.getActivity(
             appContext, 0,
-            Intent(appContext, AlarmActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
+            openWorkoutsIntent(appContext),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val operation = PendingIntent.getActivity(
             appContext, REQUEST_CODE_TEST,
-            Intent(appContext, AlarmActivity::class.java)
-                .putExtra(AlarmActivity.EXTRA_FROM_ALARM, true)
-                .putExtra(AlarmActivity.EXTRA_TEST, true),
+            openWorkoutsIntent(appContext).putExtra(MainActivity.EXTRA_SCHEDULE_TEST, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {

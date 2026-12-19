@@ -27,6 +27,8 @@
     </style>
 
     <style name="Chip.Filter" parent="Widget.MaterialComponents.Chip.Filter">
-        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="chipBackgroundColor">@color/chip_day_bg</item>
+        <item name="android:textColor">@color/chip_day_text</item>
+        <item name="checkedIconVisible">false</item>
     </style>
 </resources>

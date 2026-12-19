@@ -172,12 +172,16 @@ class AlarmActivity : AppCompatActivity() {
                     val provider = future.get()
                     val preview = Preview.Builder().build()
                     preview.setSurfaceProvider(previewView.surfaceProvider)
+                    // Cámara frontal (el lado de la pantalla) para ver el rostro.
+                    // scaleX negativo la deja en espejo, como un selfie.
+                    val front = provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                    previewView.scaleX = if (front) -1f else 1f
                     // No llamamos unbindAll(): eso soltaría también el ImageAnalysis
                     // que tiene el AlarmService. CameraX comparte la cámara entre
                     // ambos use cases sin problema.
                     provider.bindToLifecycle(
                         this,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
                         preview
                     )
                 }.onFailure { Log.w("AlarmActivity", "Preview de cámara no disponible", it) }

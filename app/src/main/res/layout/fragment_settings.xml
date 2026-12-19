@@ -275,6 +275,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="L" />
 
                 <com.google.android.material.chip.Chip
@@ -284,6 +285,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="M" />
 
                 <com.google.android.material.chip.Chip
@@ -293,6 +295,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="X" />
 
                 <com.google.android.material.chip.Chip
@@ -302,6 +305,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="J" />
 
                 <com.google.android.material.chip.Chip
@@ -311,6 +315,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="V" />
 
                 <com.google.android.material.chip.Chip
@@ -320,6 +325,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginEnd="4dp"
+                    android:checkable="true"
                     android:text="S" />
 
                 <com.google.android.material.chip.Chip
@@ -328,6 +334,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:checkable="true"
                     android:text="D" />
             </LinearLayout>
 
@@ -473,6 +480,49 @@
                 android:text="@string/alarm_dnd_access"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/card_stroke" />
+
+            <TextView
+                android:id="@+id/rowNotifications"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:text="@string/alarm_notifications"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/card_stroke" />
+
+            <TextView
+                android:id="@+id/rowFullScreen"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:text="@string/alarm_fullscreen"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/card_stroke" />
+
+            <TextView
+                android:id="@+id/rowAppSettings"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:text="@string/alarm_app_settings"
+                android:textColor="@color/primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvAlarmPermissionsStatus"

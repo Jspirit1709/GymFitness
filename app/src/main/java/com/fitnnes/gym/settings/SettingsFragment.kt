@@ -1,11 +1,13 @@
 package com.fitnnes.gym.settings
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -27,11 +29,15 @@ import com.fitnnes.gym.R
 import com.fitnnes.gym.alarm.AlarmScheduler
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.data.Repository
+import com.fitnnes.gym.menu.MainActivity
 import com.google.android.material.chip.Chip
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
+
+    /** Bits 0..6 = lunes..domingo. La máscara 0 guardada también significa todos. */
+    private val ALL_DAYS_MASK = 0b1111111
 
     private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -122,6 +128,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                     Toast.LENGTH_LONG
                 ).show()
             }
+            view?.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
+                ?.let { refreshAlarmPermissionsStatus(it) }
+            (activity as? MainActivity)?.refreshCornerCamera()
+        }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                openNotificationSettings()
+            }
+            view?.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
+                ?.let { refreshAlarmPermissionsStatus(it) }
         }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -156,7 +174,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         fun refreshAlarmUi() {
             tvAlarmTime.text = AlarmScheduler.alarmTimeLabel()
-            etAlarmMotionSeconds.setText(AppPrefs.alarmMotionSeconds.toString())
             tvAlarmStatus.text = if (AppPrefs.alarmEnabled) {
                 getString(R.string.alarm_status_next, AlarmScheduler.nextTriggerLabel(requireContext())) +
                     "  ·  " + getString(R.string.alarm_streak, AppPrefs.alarmStreak)
@@ -169,7 +186,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switchAlarm.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.alarmEnabled = isChecked
             if (isChecked) {
-                ensureExactAlarmPermission()
+                ensureAutoOpenPermissions()
                 AlarmScheduler.schedule(requireContext())
             } else {
                 AlarmScheduler.cancel(requireContext())
@@ -193,17 +210,20 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
 
         // Chips de días: índice 0..6 = lunes..domingo (mismo orden que alarmDaysMask).
+        // La máscara guardada en 0 significa "todos los días". Hay que expandirla a
+        // los 7 bits antes de quitar uno: si no, desmarcar un día da 0 otra vez y
+        // el chip se vuelve a marcar solo.
         val dayChips = (0 until chipDays.childCount)
             .mapNotNull { chipDays.getChildAt(it) as? Chip }
         val initialMask = AppPrefs.alarmDaysMask
         dayChips.forEachIndexed { index, chip ->
+            chip.isCheckable = true
             chip.isChecked = initialMask == 0 || (initialMask and (1 shl index)) != 0
             chip.setOnCheckedChangeListener { _, isChecked ->
                 var mask = AppPrefs.alarmDaysMask
+                if (mask == 0) mask = ALL_DAYS_MASK
                 mask = if (isChecked) mask or (1 shl index) else mask and (1 shl index).inv()
                 if (mask == 0) {
-                    // Evita dejar la alarma sin ningún día: la máscara 0 significa
-                    // "todos los días" en el scheduler, no "ninguno".
                     chip.isChecked = true
                     return@setOnCheckedChangeListener
                 }
@@ -216,12 +236,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switchAlarmMotion.isChecked = AppPrefs.alarmMotionEnabled
         switchAlarmMotion.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.alarmMotionEnabled = isChecked
-            if (isChecked &&
-                ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.CAMERA)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
-                cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-            }
+            if (isChecked) requestCameraIfNeeded()
         }
 
         switchAlarmKiosk.isChecked = AppPrefs.alarmKiosk
@@ -229,30 +244,27 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             AppPrefs.alarmKiosk = isChecked
         }
 
+        etAlarmMotionSeconds.setText(AppPrefs.alarmMotionSeconds.toString())
         etAlarmPrecommitment.setText(AppPrefs.alarmPrecommitment)
 
-        rowBatteryOpt.setOnClickListener {
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:${requireContext().packageName}")
-                    )
-                )
-            }.onFailure {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
+        rowBatteryOpt.setOnClickListener { openBatterySettings() }
+        rowUsageAccess.setOnClickListener { openUsageSettings() }
+        rowDndAccess.setOnClickListener { openDndSettings() }
+        view.findViewById<TextView>(R.id.rowNotifications).setOnClickListener {
+            openNotificationSettings()
         }
-        rowUsageAccess.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        view.findViewById<TextView>(R.id.rowFullScreen).setOnClickListener {
+            openFullScreenSettings()
         }
-        rowDndAccess.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        view.findViewById<TextView>(R.id.rowAppSettings).setOnClickListener {
+            openThisAppSettings()
         }
 
         switchCornerCamera.isChecked = AppPrefs.cornerCameraEnabled
         switchCornerCamera.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.cornerCameraEnabled = isChecked
+            if (isChecked) requestCameraIfNeeded()
+            (activity as? MainActivity)?.refreshCornerCamera()
         }
 
         btnTestAlarm.setOnClickListener {
@@ -325,8 +337,48 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onResume() {
         super.onResume()
-        view?.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
+        val root = view ?: return
+        // La cámara de la esquina también se cambia desde el temporizador.
+        val corner = root.findViewById<SwitchCompat>(R.id.switchCornerCamera)
+        if (corner.isChecked != AppPrefs.cornerCameraEnabled) {
+            corner.setOnCheckedChangeListener(null)
+            corner.isChecked = AppPrefs.cornerCameraEnabled
+            corner.setOnCheckedChangeListener { _, isChecked ->
+                AppPrefs.cornerCameraEnabled = isChecked
+                if (isChecked) requestCameraIfNeeded()
+                (activity as? MainActivity)?.refreshCornerCamera()
+            }
+        }
+        (activity as? MainActivity)?.refreshCornerCamera()
+        }
+        root.findViewById<TextView>(R.id.tvAlarmTime)?.text = AlarmScheduler.alarmTimeLabel()
+        root.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
             ?.let { refreshAlarmPermissionsStatus(it) }
+    }
+
+    override fun onPause() {
+        persistTextFields()
+        super.onPause()
+    }
+
+    /** Calorías, segundos y frase se guardan aunque no pulses Guardar. */
+    private fun persistTextFields() {
+        val root = view ?: return
+        val kcal = root.findViewById<EditText>(R.id.etCaloriesPerMinute)
+            .text.toString().toFloatOrNull()
+        if (kcal != null && kcal > 0f) AppPrefs.caloriesPerMinute = kcal
+        val motion = root.findViewById<EditText>(R.id.etAlarmMotionSeconds)
+            .text.toString().toIntOrNull()
+        if (motion != null && motion in 1..120) AppPrefs.alarmMotionSeconds = motion
+        AppPrefs.alarmPrecommitment = root.findViewById<EditText>(R.id.etAlarmPrecommitment)
+            .text.toString().trim()
+    }
+
+    private fun requestCameraIfNeeded() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED
+        ) return
+        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
     private fun refreshAlarmPermissionsStatus(tv: TextView) {
@@ -337,7 +389,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             R.string.alarm_perm_status,
             if (isIgnoringBatteryOptimizations(ctx)) yes else no,
             if (hasUsageAccess(ctx)) yes else no,
-            if (hasDndAccess(ctx)) yes else no
+            if (hasDndAccess(ctx)) yes else no,
+            if (canExactAlarm(ctx)) yes else no,
+            if (hasNotifications(ctx)) yes else no,
+            if (canShowOverLock(ctx)) yes else no,
+            if (hasCamera(ctx)) yes else no
         )
     }
 
@@ -365,27 +421,137 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         return nm.isNotificationPolicyAccessGranted
     }
 
+    private fun canExactAlarm(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return am.canScheduleExactAlarms()
+    }
+
+    private fun hasNotifications(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun canShowOverLock(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        return nm.canUseFullScreenIntent()
+    }
+
+    private fun hasCamera(ctx: Context): Boolean {
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     /**
-     * En Android 12+ el permiso SCHEDULE_EXACT_ALARM puede estar revocado y la
-     * alarma sonaría con retraso. Si falta, abrimos la pantalla de ajustes
-     * del sistema para que el usuario lo conceda.
+     * Pide, de uno en uno, lo que hace falta para que la app se abra sola.
+     * Cada pantalla es la de esta app, no una lista genérica donde no aparece.
      */
-    private fun ensureExactAlarmPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val am = requireContext().getSystemService(android.content.Context.ALARM_SERVICE) as? AlarmManager
-            ?: return
-        if (am.canScheduleExactAlarms()) return
-        Toast.makeText(requireContext(), R.string.alarm_exact_permission_toast, Toast.LENGTH_LONG).show()
-        try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    Uri.parse("package:${requireContext().packageName}")
-                )
-            )
-        } catch (e: Exception) {
-            Log.w("SettingsFragment", "No se pudo abrir ajustes de alarmas exactas", e)
+    private fun ensureAutoOpenPermissions() {
+        val ctx = requireContext()
+        if (!hasNotifications(ctx)) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openNotificationSettings()
+            }
+            return
         }
+        if (!canExactAlarm(ctx)) {
+            openExactAlarmSettings()
+            return
+        }
+        if (!canShowOverLock(ctx)) {
+            openFullScreenSettings()
+            return
+        }
+        if (!isIgnoringBatteryOptimizations(ctx)) {
+            openBatterySettings()
+        }
+    }
+
+    private fun packageUri(): Uri = Uri.parse("package:${requireContext().packageName}")
+
+    private fun appDetailsIntent(): Intent {
+        return Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", requireContext().packageName, null)
+        )
+    }
+
+    private fun tryStart(intent: Intent): Boolean {
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w("SettingsFragment", "No se pudo abrir $intent", e)
+            false
+        }
+    }
+
+    private fun openThisAppSettings() {
+        if (!tryStart(appDetailsIntent())) {
+            Toast.makeText(requireContext(), R.string.alarm_perm_hint_list, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openBatterySettings() {
+        val request = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            packageUri()
+        )
+        if (tryStart(request)) return
+        Toast.makeText(requireContext(), R.string.alarm_perm_hint_battery, Toast.LENGTH_LONG).show()
+        if (!tryStart(appDetailsIntent())) {
+            tryStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun openUsageSettings() {
+        val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply { data = packageUri() }
+        Toast.makeText(requireContext(), R.string.alarm_perm_hint_list, Toast.LENGTH_LONG).show()
+        if (tryStart(direct)) return
+        if (!tryStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))) openThisAppSettings()
+    }
+
+    private fun openDndSettings() {
+        val direct = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+            data = packageUri()
+        }
+        Toast.makeText(requireContext(), R.string.alarm_perm_hint_list, Toast.LENGTH_LONG).show()
+        if (tryStart(direct)) return
+        if (!tryStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))) {
+            openThisAppSettings()
+        }
+    }
+
+    private fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().packageName)
+            putExtra("app_package", requireContext().packageName)
+            putExtra("app_uid", requireContext().applicationInfo.uid)
+        }
+        if (!tryStart(intent)) openThisAppSettings()
+    }
+
+    private fun openFullScreenSettings() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                packageUri()
+            )
+            if (tryStart(intent)) return
+        }
+        openThisAppSettings()
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        Toast.makeText(requireContext(), R.string.alarm_exact_permission_toast, Toast.LENGTH_LONG).show()
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri())
+        if (!tryStart(intent)) openThisAppSettings()
     }
 
     private fun formatCalories(value: Float): String {

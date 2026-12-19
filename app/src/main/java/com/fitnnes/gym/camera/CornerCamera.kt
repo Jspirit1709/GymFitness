@@ -45,7 +45,13 @@ object CornerCamera {
                     // antes de atar este a el ciclo de vida de la activity.
                     preview?.let { p.unbind(it) }
                     preview = prev
-                    p.bindToLifecycle(activity, CameraSelector.DEFAULT_BACK_CAMERA, prev)
+                    val front = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                    view.scaleX = if (front) -1f else 1f
+                    p.bindToLifecycle(
+                        activity,
+                        if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
+                        prev
+                    )
                 }.onFailure { Log.w(TAG, "No se pudo abrir la cámara", it) }
             }, ContextCompat.getMainExecutor(activity))
         } catch (e: Exception) {
