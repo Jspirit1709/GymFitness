@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.fitnnes.gym.workoutdomain.CustomInterval
 import com.fitnnes.gym.workoutdomain.Exercise
 import com.fitnnes.gym.workoutdomain.ExercisePlan
-import com.fitnnes.gym.workoutdomain.ExerciseType
-import com.fitnnes.gym.workoutdomain.PhaseType
 
 /**
  * Repositorio en memoria + persistencia en SharedPreferences (JSON vía Gson).
@@ -20,6 +17,7 @@ object Repository {
     private const val KEY_EXERCISES = "exercises"
     private const val KEY_PLANS = "plans"
     private const val KEY_SESSIONS = "sessions"
+    private const val KEY_DEFAULTS_PURGED = "defaults_purged"
 
     private lateinit var prefs: SharedPreferences
     private val gson = Gson()
@@ -36,11 +34,7 @@ object Repository {
         loadExercises()
         loadPlans()
         loadSessions()
-        if (exercises.isEmpty()) {
-            seedDefaults()
-            saveExercises()
-            savePlans()
-        }
+        purgeSeededDefaultsOnce()
         initialized = true
     }
 
@@ -201,46 +195,30 @@ object Repository {
         prefs.edit().putString(KEY_SESSIONS, gson.toJson(sessions)).apply()
     }
 
-    private fun seedDefaults() {
-        val burpees = Exercise(
-            name = "Burpees", prepareTime = 15, workTime = 50, restTime = 15, iterations = 3,
-            tags = listOf("Cardio", "Boxeo"), exerciseType = ExerciseType.HIIT, favourite = true
+    /**
+     * La app ya no trae ejercicios de ejemplo: arranca vacía para que solo
+     * existan los que crea el usuario. Esta limpieza corre una sola vez en
+     * instalaciones que aún tengan los 6 ejercicios que se sembraban antes
+     * (Burpees, Jumping Jacks, Plank, Push Ups, Ropes, Yoga) y los saca de
+     * los planes que los referenciaban.
+     */
+    private fun purgeSeededDefaultsOnce() {
+        if (prefs.getBoolean(KEY_DEFAULTS_PURGED, false)) return
+        val defaultNames = setOf(
+            "Burpees", "Jumping Jacks", "Plank", "Push Ups", "Ropes", "Yoga"
         )
-        val jumpingJacks = Exercise(
-            name = "Jumping Jacks", prepareTime = 10, workTime = 45, restTime = 15, iterations = 4,
-            tags = listOf("Cardio"), exerciseType = ExerciseType.HIIT, favourite = true
-        )
-        val plank = Exercise(
-            name = "Plank", prepareTime = 10, workTime = 150, restTime = 15, iterations = 1,
-            tags = listOf("Core"), exerciseType = ExerciseType.CUSTOM
-        )
-        val pushUps = Exercise(
-            name = "Push Ups", prepareTime = 10, workTime = 30, restTime = 15, iterations = 5,
-            tags = listOf("Fuerza", "Upper-Body"), exerciseType = ExerciseType.HIIT,
-            useCustomIntervals = true,
-            rounds = 3,
-            customSequence = listOf(
-                CustomInterval(name = "Calentar", time = 20, phaseType = PhaseType.PREPARE),
-                CustomInterval(name = "Ejercitar", time = 30, phaseType = PhaseType.WORK),
-                CustomInterval(name = "Descanso", time = 10, phaseType = PhaseType.REST),
-                CustomInterval(name = "Cooldown", time = 15, phaseType = PhaseType.COOL_DOWN, repetitions = 20)
-            )
-        )
-        val ropes = Exercise(
-            name = "Ropes", prepareTime = 30, workTime = 30, restTime = 15, iterations = 3,
-            tags = listOf("Boxeo", "Cardio"), exerciseType = ExerciseType.HIIT
-        )
-        val yoga = Exercise(
-            name = "Yoga", prepareTime = 15, workTime = 450, restTime = 15, iterations = 2,
-            tags = listOf("Flexibilidad"), exerciseType = ExerciseType.CUSTOM
-        )
-        exercises.addAll(listOf(burpees, jumpingJacks, plank, pushUps, ropes, yoga))
-
-        plans.add(
-            ExercisePlan(
-                name = "Full Body",
-                exerciseIds = listOf(jumpingJacks.id, pushUps.id, burpees.id)
-            )
-        )
+        val removedIds = exercises
+            .filter { it.name in defaultNames }
+            .map { it.id }
+            .toSet()
+        if (removedIds.isNotEmpty()) {
+            exercises.removeAll { it.id in removedIds }
+            plans.forEach { plan ->
+                plan.exerciseIds = plan.exerciseIds.filterNot { it in removedIds }
+            }
+            saveExercises()
+            savePlans()
+        }
+        prefs.edit().putBoolean(KEY_DEFAULTS_PURGED, true).apply()
     }
 }
