@@ -25,7 +25,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_OPEN_WORKOUTS = "com.fitnnes.gym.OPEN_WORKOUTS"
-        const val EXTRA_SCHEDULE_TEST = "com.fitnnes.gym.SCHEDULE_TEST"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,10 +78,8 @@ class MainActivity : AppCompatActivity() {
             runCatching { startLockTask() }
                 .onFailure { Log.w("MainActivity", "No se pudo fijar la pantalla", it) }
         }
-        // La prueba no debe reprogramar la hora real.
-        if (!intent.getBooleanExtra(EXTRA_SCHEDULE_TEST, false)) {
-            AlarmScheduler.schedule(this)
-        }
+        // Mantiene la alarma armada aunque la app se haya abierto a mano.
+        AlarmScheduler.schedule(this)
     }
 
     override fun onResume() {

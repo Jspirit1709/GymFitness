@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -33,11 +34,6 @@ import java.util.Locale
  * - Opcional: modo kiosco (startLockTask) si el usuario lo activó en ajustes.
  */
 class AlarmActivity : AppCompatActivity() {
-
-    companion object {
-        const val EXTRA_FROM_ALARM = "com.fitnnes.gym.alarm.FROM_ALARM"
-        const val EXTRA_TEST = "com.fitnnes.gym.alarm.TEST"
-    }
 
     private lateinit var tvClock: TextView
     private lateinit var tvStreak: TextView
@@ -72,16 +68,24 @@ class AlarmActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_alarm)
 
-        // Si llegamos por setAlarmClock la activity se abrió sola: hay que
-        // arrancar el servicio que pone el sonido, la vibración y la cámara.
-        if (intent.getBooleanExtra(EXTRA_FROM_ALARM, false)) {
+        // Esta pantalla solo se abre cuando la alarma suena: el AlarmReceiver
+        // ya arrancó el servicio, pero si llegamos por la notificación
+        // full-screen o por el startActivity del servicio puede que aún no
+        // haya corrido onStartCommand. ensureRinging cubre ese hueco.
+        if (!AlarmService.isRinging) {
             androidx.core.content.ContextCompat.startForegroundService(
                 this, AlarmService.startIntent(this)
             )
-            // Rearma la siguiente ocurrencia ya: si el proceso muere después,
-            // la alarma de mañana/semana que viene sigue programada.
-            AlarmScheduler.schedule(this)
         }
+        // Rearma la siguiente ocurrencia ya: si el proceso muere después,
+        // la alarma de mañana/semana que viene sigue programada.
+        AlarmScheduler.schedule(this)
+
+        // El botón atrás no sirve para escapar de la alarma: solo se apaga
+        // con movimiento sostenido o manteniendo el botón.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { }
+        })
 
         bindViews()
         setupHoldButton()

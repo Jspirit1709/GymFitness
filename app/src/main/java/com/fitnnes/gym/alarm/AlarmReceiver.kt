@@ -4,20 +4,24 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.ContextCompat
 
 /**
- * Camino de reserva si setAlarmClock no puede lanzar la activity.
- * Abre la app directo en los ejercicios, sin pedir un toque.
+ * Recibe el disparo de la alarma (setAlarmClock o el fallback exacto).
+ * Arranca el AlarmService en primer plano: sonido, vibración, cámara y la
+ * notificación full-screen que abre AlarmActivity por encima del bloqueo.
+ * Después rearma la próxima ocurrencia según los días configurados.
  */
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != AlarmScheduler.ACTION_FIRE) return
         try {
-            context.startActivity(AlarmScheduler.openWorkoutsIntent(context))
+            ContextCompat.startForegroundService(context, AlarmService.startIntent(context))
         } catch (e: Exception) {
-            Log.e("AlarmReceiver", "No se pudo abrir la app sola", e)
-            return
+            // En algunos equipos el FGS desde background se retrasa; la
+            // notificación full-screen del servicio sigue siendo el camino.
+            Log.e("AlarmReceiver", "No se pudo arrancar el servicio de alarma", e)
         }
         AlarmScheduler.schedule(context)
     }

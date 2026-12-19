@@ -14,14 +14,19 @@ import java.util.Locale
 /**
  * Programa la próxima alarma con AlarmManager.
  *
- * Usa setExactAndAllowWhileIdle cuando el sistema permite alarmas exactas
- * (permiso SCHEDULE_EXACT_ALARM); si el usuario lo revocó en ajustes, cae a
- * setAndAllowWhileIdle, que puede llegar con hasta ~10-30 min de retraso según
- * el fabricante. La pantalla de ajustes avisa de esto al activar la alarma.
+ * El camino principal es setAlarmClock con un PendingIntent de broadcast:
+ * a la hora exacta Android despierta la app, AlarmReceiver arranca el
+ * AlarmService (sonido + vibración + cámara) y la notificación full-screen
+ * abre AlarmActivity por encima del bloqueo, sin tocar nada.
+ *
+ * Si setAlarmClock falla se cae a setExactAndAllowWhileIdle (permiso
+ * SCHEDULE_EXACT_ALARM) o setAndAllowWhileIdle, que puede llegar con hasta
+ * ~10-30 min de retraso según el fabricante.
  */
 object AlarmScheduler {
 
     private const val REQUEST_CODE = 1001
+    private const val REQUEST_CODE_TEST = 1002
     const val ACTION_FIRE = "com.fitnnes.gym.alarm.FIRE"
 
     fun schedule(context: Context) {
@@ -35,26 +40,23 @@ object AlarmScheduler {
 
         val triggerAt = computeNextTriggerAt()
 
-        // setAlarmClock abre la app sola, por encima del bloqueo, en la
-        // lista de ejercicios. No hace falta pulsar nada para entrar.
+        // El "show intent" es lo que abre el icono de alarma del sistema:
+        // al tocarlo entra a la app en la lista de ejercicios.
         val showIntent = PendingIntent.getActivity(
             appContext, 0,
             openWorkoutsIntent(appContext),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val operation = PendingIntent.getActivity(
-            appContext, REQUEST_CODE,
-            openWorkoutsIntent(appContext),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        // La operación es un BROADCAST a AlarmReceiver: así arranca el
+        // AlarmService (sonido + pantalla de alarma). Antes era una activity
+        // a MainActivity y por eso "abría" la app sin sonar ni pedir nada.
+        val pi = firePendingIntent(appContext)
         try {
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), operation)
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pi)
             return
         } catch (e: Exception) {
             // Fallback: camino clásico por notificación full-screen.
         }
-
-        val pi = firePendingIntent(appContext)
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         try {
             if (canExact) {
@@ -71,18 +73,10 @@ object AlarmScheduler {
     fun cancel(context: Context) {
         val appContext = context.applicationContext
         val am = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        // Cancela ambos caminos: el PendingIntent de activity (setAlarmClock)
-        // y el broadcast (fallback por notificación).
-        am.cancel(operationPendingIntent(appContext))
+        // Cancela la alarma real y la de prueba: ambas son broadcasts al
+        // mismo AlarmReceiver, con request codes distintos.
         am.cancel(firePendingIntent(appContext))
-    }
-
-    private fun operationPendingIntent(context: Context): PendingIntent {
-        return PendingIntent.getActivity(
-            context, REQUEST_CODE,
-            openWorkoutsIntent(context),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        am.cancel(firePendingIntent(appContext, REQUEST_CODE_TEST))
     }
 
     /** Abre Inicio → Entrenamientos, encima del bloqueo, sin pasos extra. */
@@ -94,36 +88,25 @@ object AlarmScheduler {
 
     /**
      * Programa una alarma de prueba que suena en [delaySeconds]. Usa un
-     * PendingIntent distinto para no pisar la alarma real programada.
+     * PendingIntent de broadcast distinto para no pisar la alarma real; al
+     * disparar pasa por el mismo camino: receiver -> servicio -> pantalla.
      */
     fun scheduleTest(context: Context, delaySeconds: Int) {
         val appContext = context.applicationContext
         val am = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(appContext, AlarmReceiver::class.java).setAction(ACTION_FIRE)
-        val pi = PendingIntent.getBroadcast(
-            appContext, REQUEST_CODE_TEST, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pi = firePendingIntent(appContext, REQUEST_CODE_TEST)
         val triggerAt = System.currentTimeMillis() + delaySeconds * 1000L
-        // La prueba usa el mismo camino real: setAlarmClock abre los ejercicios.
         val showIntent = PendingIntent.getActivity(
             appContext, 0,
             openWorkoutsIntent(appContext),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val operation = PendingIntent.getActivity(
-            appContext, REQUEST_CODE_TEST,
-            openWorkoutsIntent(appContext).putExtra(MainActivity.EXTRA_SCHEDULE_TEST, true),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         try {
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), operation)
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pi)
         } catch (e: Exception) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
         }
     }
-
-    private const val REQUEST_CODE_TEST = 1002
 
     /** Hora configurada en formato 12h con AM/PM (ej. "07:30 a. m."). */
     fun alarmTimeLabel(): String {
@@ -134,11 +117,11 @@ object AlarmScheduler {
         return SimpleDateFormat("hh:mm a", Locale.getDefault()).format(cal.time)
     }
 
-    private fun firePendingIntent(context: Context): PendingIntent {
+    private fun firePendingIntent(context: Context, requestCode: Int = REQUEST_CODE): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).setAction(ACTION_FIRE)
         return PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

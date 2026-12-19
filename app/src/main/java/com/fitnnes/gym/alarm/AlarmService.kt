@@ -147,7 +147,24 @@ class AlarmService : LifecycleService() {
         startExerciseDetector()
         startMotionTicker()
         startUsageWatchdog()
+        openAlarmScreen()
         notifyListener(motionActive = false)
+    }
+
+    /**
+     * Intenta abrir AlarmActivity directamente. Es un extra: en Android 10+
+     * el sistema puede bloquear activities desde background, pero la
+     * notificación full-screen publicada por startForegroundWithType es el
+     * camino garantizado y llega al mismo sitio.
+     */
+    private fun openAlarmScreen() {
+        try {
+            startActivity(
+                Intent(this, AlarmActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+        }
     }
 
     private fun startForegroundWithType() {
