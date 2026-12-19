@@ -350,7 +350,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
         }
         (activity as? MainActivity)?.refreshCornerCamera()
-        }
         root.findViewById<TextView>(R.id.tvAlarmTime)?.text = AlarmScheduler.alarmTimeLabel()
         root.findViewById<TextView>(R.id.tvAlarmPermissionsStatus)
             ?.let { refreshAlarmPermissionsStatus(it) }
