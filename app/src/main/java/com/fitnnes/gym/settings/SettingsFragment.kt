@@ -256,6 +256,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         view.findViewById<TextView>(R.id.rowFullScreen).setOnClickListener {
             openFullScreenSettings()
         }
+        view.findViewById<TextView>(R.id.rowOverlay).setOnClickListener {
+            openOverlaySettings()
+        }
         view.findViewById<TextView>(R.id.rowAppSettings).setOnClickListener {
             openThisAppSettings()
         }
@@ -392,7 +395,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             if (canExactAlarm(ctx)) yes else no,
             if (hasNotifications(ctx)) yes else no,
             if (canShowOverLock(ctx)) yes else no,
-            if (hasCamera(ctx)) yes else no
+            if (hasCamera(ctx)) yes else no,
+            if (hasOverlay(ctx)) yes else no
         )
     }
 
@@ -444,6 +448,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             PackageManager.PERMISSION_GRANTED
     }
 
+    private fun hasOverlay(ctx: Context): Boolean {
+        return Settings.canDrawOverlays(ctx)
+    }
+
     /**
      * Pide, de uno en uno, lo que hace falta para que la app se abra sola.
      * Cada pantalla es la de esta app, no una lista genérica donde no aparece.
@@ -464,6 +472,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         if (!canShowOverLock(ctx)) {
             openFullScreenSettings()
+            return
+        }
+        if (!hasOverlay(ctx)) {
+            openOverlaySettings()
             return
         }
         if (!isIgnoringBatteryOptimizations(ctx)) {
@@ -550,6 +562,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         Toast.makeText(requireContext(), R.string.alarm_exact_permission_toast, Toast.LENGTH_LONG).show()
         val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri())
+        if (!tryStart(intent)) openThisAppSettings()
+    }
+
+    /** "Mostrar sobre otras apps": necesario para que la alarma se dibuje encima de otras apps. */
+    private fun openOverlaySettings() {
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri())
         if (!tryStart(intent)) openThisAppSettings()
     }
 

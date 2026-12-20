@@ -1,12 +1,14 @@
 package com.fitnnes.gym.alarm
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.app.Service
+import android.provider.Settings
 import android.app.usage.UsageEvents.Event
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -99,6 +101,7 @@ class AlarmService : LifecycleService() {
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
     private var cameraProvider: ProcessCameraProvider? = null
+    private var overlay: AlarmOverlay? = null
 
     // Escrito desde el hilo del analizador de CameraX, leído en el principal.
     @Volatile
@@ -152,12 +155,27 @@ class AlarmService : LifecycleService() {
     }
 
     /**
-     * Intenta abrir AlarmActivity directamente. Es un extra: en Android 10+
-     * el sistema puede bloquear activities desde background, pero la
-     * notificación full-screen publicada por startForegroundWithType es el
-     * camino garantizado y llega al mismo sitio.
+     * Dos caminos según el estado del teléfono:
+     * - En uso (pantalla encendida y desbloqueada): la alarma se dibuja como
+     *   ventana overlay encima de la app actual (TYPE_APPLICATION_OVERLAY).
+     *   Android 10+ prohíbe lanzar Activities desde background en este caso;
+     *   el overlay es la única vía, igual que hace Alarmy. Requiere el
+     *   permiso "Mostrar sobre otras apps".
+     * - Apagada o bloqueada: Activity + notificación full-screen, que es el
+     *   camino garantizado para encender la pantalla.
      */
     private fun openAlarmScreen() {
+        val pm = getSystemService(PowerManager::class.java)
+        val km = getSystemService(KeyguardManager::class.java)
+        val enUso = pm.isInteractive && !km.isKeyguardLocked
+
+        if (enUso && Settings.canDrawOverlays(this)) {
+            val o = AlarmOverlay(this)
+            if (o.show()) {
+                overlay = o
+                return
+            }
+        }
         try {
             startActivity(
                 Intent(this, AlarmActivity::class.java)
@@ -217,6 +235,8 @@ class AlarmService : LifecycleService() {
 
     private fun cleanup() {
         handler.removeCallbacksAndMessages(null)
+        overlay?.dismiss()
+        overlay = null
         runCatching { ringtone?.stop() }
         runCatching { vibrator?.cancel() }
         runCatching { cameraProvider?.unbindAll() }

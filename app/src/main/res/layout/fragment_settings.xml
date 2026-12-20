@@ -515,6 +515,20 @@
                 android:background="@color/card_stroke" />
 
             <TextView
+                android:id="@+id/rowOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:text="@string/alarm_overlay"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/card_stroke" />
+
+            <TextView
                 android:id="@+id/rowAppSettings"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
