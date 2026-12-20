@@ -99,6 +99,16 @@ class TimerService : Service() {
 
     private var sessionStartElapsed = 0
 
+    // Contador del día: suma 1 s por cada segundo que el entrenamiento está corriendo
+    // (sin contar las pausas). Sigue de un ejercicio al siguiente y se guarda por día.
+    private val dayHandler = Handler(Looper.getMainLooper())
+    private val dayTicker = object : Runnable {
+        override fun run() {
+            if (isRunning && !isPaused) AppPrefs.addTodayActiveSecond()
+            dayHandler.postDelayed(this, 1000L)
+        }
+    }
+
     companion object {
         const val CHANNEL_ID = "timer_channel"
         const val NOTIFICATION_ID = 1
@@ -140,6 +150,7 @@ class TimerService : Service() {
         super.onCreate()
         createNotificationChannel()
         acquireWakeLock()
+        dayHandler.postDelayed(dayTicker, 1000L)
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             tts?.language = Locale.getDefault()
@@ -411,6 +422,7 @@ class TimerService : Service() {
             youtubeSafetyTimer?.cancel()
             isPaused = true
             isRunning = false
+            AppPrefs.flushActive()
             notifyState()
         }
     }
@@ -536,6 +548,7 @@ class TimerService : Service() {
     }
 
     fun stopTimer() {
+        AppPrefs.flushActive()
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         currentPhase = TimerPhase.IDLE
@@ -547,6 +560,7 @@ class TimerService : Service() {
     }
 
     private fun finishTimer() {
+        AppPrefs.flushActive()
         currentPhase = TimerPhase.FINISHED
         isRunning = false
         timerListener?.onTimerFinished()
@@ -650,6 +664,8 @@ class TimerService : Service() {
     }
 
     override fun onDestroy() {
+        dayHandler.removeCallbacks(dayTicker)
+        AppPrefs.flushActive()
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         wakeLock?.release()

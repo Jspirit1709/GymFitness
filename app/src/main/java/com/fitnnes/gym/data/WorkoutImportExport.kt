@@ -1,6 +1,7 @@
 package com.fitnnes.gym.data
 
 import com.google.gson.Gson
+import com.fitnnes.gym.workoutdomain.ExercisePlan
 import com.fitnnes.gym.workoutdomain.CustomInterval
 import com.fitnnes.gym.workoutdomain.Exercise
 import com.fitnnes.gym.workoutdomain.ExerciseType
@@ -19,6 +20,7 @@ data class ImportIntervalDto(
 )
 
 data class ImportExerciseDto(
+    val id: String? = null,
     val customSequence: List<ImportIntervalDto>? = null,
     val favourite: Boolean = false,
     val iterations: Int = 1,
@@ -27,7 +29,39 @@ data class ImportExerciseDto(
     val name: String = "Ejercicio importado",
     val prepareTime: Int = 10,
     val restTime: Int = 10,
-    val workTime: Int = 30
+    val workTime: Int = 30,
+    // ---- campos extra de la copia completa (opcionales: los archivos viejos no los traen) ----
+    val notes: String? = null,
+    val tags: List<String>? = null,
+    val exerciseType: String? = null,
+    val useCustomIntervals: Boolean? = null,
+    val rounds: Int? = null,
+    val coolDownTime: Int? = null,
+    val colorHex: String? = null,
+    val createdAt: Long? = null
+)
+
+data class ImportPlanDto(
+    val id: String? = null,
+    val name: String? = null,
+    val exerciseIds: List<String>? = null,
+    val createdAt: Long? = null
+)
+
+data class ImportSessionDto(
+    val id: String? = null,
+    val exerciseId: String? = null,
+    val exerciseName: String? = null,
+    val tags: List<String>? = null,
+    val dateMillis: Long? = null,
+    val durationSeconds: Int? = null,
+    val calories: Int? = null
+)
+
+/** Un ajuste de la app: type = bool | int | long | float | string. */
+data class ImportSettingDto(
+    val type: String = "",
+    val value: String = ""
 )
 
 data class ImportMediaDto(
@@ -39,24 +73,104 @@ data class ImportMediaDto(
 )
 
 data class ImportRootDto(
+    /** Presente (2) solo en copias completas hechas por esta versión de la app. */
+    val formatVersion: Int? = null,
+    val exportedAt: Long? = null,
     val exercises: List<ImportExerciseDto>? = null,
-    val media: List<ImportMediaDto>? = null
+    val media: List<ImportMediaDto>? = null,
+    val plans: List<ImportPlanDto>? = null,
+    val sessions: List<ImportSessionDto>? = null,
+    val manualDays: List<String>? = null,
+    val settings: Map<String, ImportSettingDto>? = null
+)
+
+/** Resultado de leer un archivo de respaldo. */
+class ParsedBackup(
+    val exercises: List<Exercise>,
+    val plans: List<ExercisePlan>,
+    val sessions: List<WorkoutSession>,
+    val manualDays: List<String>,
+    val settings: Map<String, ImportSettingDto>,
+    val isFullBackup: Boolean
 )
 
 object WorkoutImportExport {
     private val gson = Gson()
 
-    fun parseImport(json: String): List<Exercise> {
+    fun parseImport(json: String): List<Exercise> = parseBackup(json).exercises
+
+    /** Lee un archivo (formato viejo solo con ejercicios, o copia completa). */
+    fun parseBackup(json: String): ParsedBackup {
         val root = gson.fromJson(json, ImportRootDto::class.java)
         val mediaMap = (root?.media ?: emptyList()).associateBy { it.id }
-        val list = root?.exercises ?: emptyList()
-        return list.map { dto -> dto.toExercise(mediaMap) }
+        val exercises = (root?.exercises ?: emptyList()).map { dto -> dto.toExercise(mediaMap) }
+        val plans = (root?.plans ?: emptyList()).map { p ->
+            ExercisePlan(
+                id = p.id ?: UUID.randomUUID().toString(),
+                name = p.name ?: "Plan",
+                exerciseIds = p.exerciseIds ?: emptyList(),
+                createdAt = p.createdAt ?: System.currentTimeMillis()
+            )
+        }
+        val sessions = (root?.sessions ?: emptyList()).mapNotNull { s ->
+            val date = s.dateMillis ?: return@mapNotNull null
+            WorkoutSession(
+                id = s.id ?: UUID.randomUUID().toString(),
+                exerciseId = s.exerciseId ?: "",
+                exerciseName = s.exerciseName ?: "",
+                tags = s.tags ?: emptyList(),
+                dateMillis = date,
+                durationSeconds = s.durationSeconds ?: 0,
+                calories = s.calories ?: 0
+            )
+        }
+        return ParsedBackup(
+            exercises = exercises,
+            plans = plans,
+            sessions = sessions,
+            manualDays = root?.manualDays ?: emptyList(),
+            settings = root?.settings ?: emptyMap(),
+            isFullBackup = root?.formatVersion != null
+        )
     }
 
-    fun exportToJson(exercises: List<Exercise>): String {
+    /**
+     * Copia completa: ejercicios (con ids, notas, etiquetas, media), planes,
+     * historial de sesiones (estadísticas), días marcados del calendario y todos los ajustes.
+     */
+    fun exportToJson(
+        exercises: List<Exercise>,
+        plans: List<ExercisePlan> = emptyList(),
+        sessions: List<WorkoutSession> = emptyList(),
+        manualDays: Collection<String> = emptyList(),
+        settings: Map<String, ImportSettingDto> = emptyMap()
+    ): String {
         val mediaList = mutableListOf<ImportMediaDto>()
         val dtoList = exercises.map { it.toDto(mediaList) }
-        return gson.toJson(ImportRootDto(exercises = dtoList, media = mediaList.ifEmpty { null }))
+        return gson.toJson(
+            ImportRootDto(
+                formatVersion = 2,
+                exportedAt = System.currentTimeMillis(),
+                exercises = dtoList,
+                media = mediaList.ifEmpty { null },
+                plans = plans.map {
+                    ImportPlanDto(id = it.id, name = it.name, exerciseIds = it.exerciseIds, createdAt = it.createdAt)
+                },
+                sessions = sessions.map {
+                    ImportSessionDto(
+                        id = it.id,
+                        exerciseId = it.exerciseId,
+                        exerciseName = it.exerciseName,
+                        tags = it.tags,
+                        dateMillis = it.dateMillis,
+                        durationSeconds = it.durationSeconds,
+                        calories = it.calories
+                    )
+                },
+                manualDays = manualDays.sorted(),
+                settings = settings
+            )
+        )
     }
 
     private fun isPlayableUri(uri: String?): Boolean {
@@ -150,20 +264,31 @@ object WorkoutImportExport {
             )
         } ?: emptyList()
 
-        val (exerciseUri, exerciseType) = resolveMedia(mediaId, mediaMap)
+        val (exerciseUri, mediaKind) = resolveMedia(mediaId, mediaMap)
+
+        val type = this.exerciseType
+            ?.let { runCatching { ExerciseType.valueOf(it) }.getOrNull() }
+            ?: ExerciseType.CUSTOM
 
         return Exercise(
+            id = id ?: UUID.randomUUID().toString(),
             name = name,
             prepareTime = prepareTime,
             workTime = workTime,
             restTime = restTime,
             iterations = iterations,
             favourite = favourite,
-            exerciseType = ExerciseType.CUSTOM,
-            useCustomIntervals = sequence.isNotEmpty(),
+            notes = notes,
+            tags = tags ?: emptyList(),
+            exerciseType = type,
+            useCustomIntervals = useCustomIntervals ?: sequence.isNotEmpty(),
             customSequence = sequence,
+            rounds = rounds ?: 1,
+            coolDownTime = coolDownTime ?: 0,
+            colorHex = colorHex,
+            createdAt = createdAt ?: System.currentTimeMillis(),
             mediaUri = exerciseUri,
-            mediaType = exerciseType,
+            mediaType = mediaKind,
             extraMedia = resolveExtraMedia(extraMediaIds, mediaMap)
         )
     }
@@ -182,6 +307,7 @@ object WorkoutImportExport {
         }
         val exerciseMediaId = addMediaAndGetId(mediaUri, mediaType, mediaList)
         return ImportExerciseDto(
+            id = id,
             customSequence = sequenceDto.ifEmpty { null },
             favourite = favourite,
             iterations = iterations,
@@ -190,7 +316,15 @@ object WorkoutImportExport {
             name = name,
             prepareTime = prepareTime,
             restTime = restTime,
-            workTime = workTime
+            workTime = workTime,
+            notes = notes,
+            tags = tags.ifEmpty { null },
+            exerciseType = exerciseType.name,
+            useCustomIntervals = useCustomIntervals,
+            rounds = rounds,
+            coolDownTime = coolDownTime,
+            colorHex = colorHex,
+            createdAt = createdAt
         )
     }
 }

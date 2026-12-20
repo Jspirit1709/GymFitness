@@ -105,20 +105,64 @@ object Repository {
 
     // ---------- Importación / exportación ----------
 
+    /** Qué se importó, para mostrarlo al usuario. */
+    data class ImportSummary(
+        val exercises: Int,
+        val plans: Int,
+        val sessions: Int,
+        val manualDays: Int,
+        val settings: Int
+    )
+
     /**
-     * Importa entrenamientos desde un JSON externo. Devuelve la cantidad de
-     * ejercicios importados. Lanza excepción si el JSON es inválido.
+     * Importa un archivo de respaldo. Acepta tanto el formato viejo (solo ejercicios)
+     * como la copia completa (ejercicios, planes, estadísticas, calendario y ajustes).
+     * En una copia completa se combina por id: lo que ya existe se actualiza y no se duplica,
+     * así puedes importar el mismo archivo varias veces sin repetir nada.
+     * Lanza excepción si el JSON es inválido.
      */
-    fun importWorkoutsJson(json: String): Int {
-        val imported = WorkoutImportExport.parseImport(json)
-        if (imported.isEmpty()) return 0
-        exercises.addAll(0, imported)
+    fun importWorkoutsJson(json: String): ImportSummary {
+        val parsed = WorkoutImportExport.parseBackup(json)
+
+        if (!parsed.isFullBackup) {
+            if (parsed.exercises.isEmpty()) return ImportSummary(0, 0, 0, 0, 0)
+            exercises.addAll(0, parsed.exercises)
+            saveExercises()
+            val createdPlans = groupImportedIntoPlans(parsed.exercises)
+            return ImportSummary(parsed.exercises.size, createdPlans, 0, 0, 0)
+        }
+
+        // Ejercicios: por id
+        for (ex in parsed.exercises) {
+            val idx = exercises.indexOfFirst { it.id == ex.id }
+            if (idx >= 0) exercises[idx] = ex else exercises.add(0, ex)
+        }
         saveExercises()
-        groupImportedIntoPlans(imported)
-        return imported.size
+
+        // Planes: por id
+        for (plan in parsed.plans) {
+            val idx = plans.indexOfFirst { it.id == plan.id }
+            if (idx >= 0) plans[idx] = plan else plans.add(0, plan)
+        }
+        savePlans()
+
+        // Sesiones (estadísticas): solo las que no existen
+        val knownIds = sessions.map { it.id }.toHashSet()
+        val newSessions = parsed.sessions.filter { knownIds.add(it.id) }
+        sessions.addAll(newSessions)
+        sessions.sortByDescending { it.dateMillis }
+        saveSessions()
+
+        // Calendario marcado a mano
+        val newDays = ManualWorkoutDays.addAll(parsed.manualDays)
+
+        // Ajustes
+        val restored = AppPrefs.restore(parsed.settings)
+
+        return ImportSummary(parsed.exercises.size, parsed.plans.size, newSessions.size, newDays, restored)
     }
 
-    private fun groupImportedIntoPlans(imported: List<Exercise>) {
+    private fun groupImportedIntoPlans(imported: List<Exercise>): Int {
         // Agrupa por el texto antes de ":" (ej. "Lunes"), ignorando emojis y numeros iniciales.
         val groups = LinkedHashMap<String, MutableList<Exercise>>()
         for (ex in imported) {
@@ -148,11 +192,21 @@ object Repository {
             created++
         }
         if (created > 0) savePlans()
+        return created
     }
 
-    /** Exporta todos los ejercicios actuales a un JSON descargable. */
+    /**
+     * Exporta una copia completa: ejercicios, planes, estadísticas (sesiones),
+     * días marcados del calendario y todos los ajustes de la app.
+     */
     fun exportWorkoutsJson(): String {
-        return WorkoutImportExport.exportToJson(exercises)
+        return WorkoutImportExport.exportToJson(
+            exercises = exercises,
+            plans = plans,
+            sessions = sessions,
+            manualDays = ManualWorkoutDays.getAll(),
+            settings = AppPrefs.snapshot()
+        )
     }
 
     // ---------- Persistencia ----------

@@ -44,12 +44,17 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         runCatching {
             val json = readWorkoutJson(uri)
             Repository.importWorkoutsJson(json)
-        }.onSuccess { count ->
+        }.onSuccess { summary ->
             Toast.makeText(
                 requireContext(),
-                getString(R.string.import_success, count),
+                getString(
+                    R.string.import_summary,
+                    summary.exercises, summary.plans, summary.sessions,
+                    summary.manualDays, summary.settings
+                ),
                 Toast.LENGTH_LONG
             ).show()
+            if (summary.settings > 0) applyImportedSettings()
         }.onFailure { e ->
             // Punto 6: ya no tragamos la excepción real, queda en logcat y en el Toast.
             Log.e("SettingsFragment", "Error al importar entrenamientos", e)
@@ -97,6 +102,19 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
         }
         throw IllegalStateException("El .zip no contiene un JSON de entrenamientos válido")
+    }
+
+    /** Después de restaurar los ajustes: tema, alarma y pantalla de ajustes al día. */
+    private fun applyImportedSettings() {
+        AppCompatDelegate.setDefaultNightMode(
+            if (AppPrefs.darkModeEnabled) AppCompatDelegate.MODE_NIGHT_YES
+            else AppCompatDelegate.MODE_NIGHT_NO
+        )
+        runCatching {
+            if (AppPrefs.alarmEnabled) AlarmScheduler.schedule(requireContext())
+            else AlarmScheduler.cancel(requireContext())
+        }.onFailure { Log.e("SettingsFragment", "No se pudo reprogramar la alarma", it) }
+        requireActivity().recreate()
     }
 
     private fun looksLikeWorkoutJson(text: String): Boolean {
@@ -317,10 +335,30 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             importLauncher.launch(arrayOf("application/json", "application/zip", "text/plain", "*/*"))
         }
         rowExport.setOnClickListener {
-            exportLauncher.launch("entrenamientos_gymfitness.json")
+            exportLauncher.launch("gymfitness_respaldo_completo.json")
+        }
+        view.findViewById<TextView>(R.id.rowResetDayTimer).setOnClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.reset_day_title)
+                .setMessage(R.string.reset_day_message)
+                .setPositiveButton(R.string.reset_day_confirm) { _, _ ->
+                    AppPrefs.resetTodayActiveSeconds()
+                    Toast.makeText(requireContext(), R.string.reset_day_done, Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        val etWarmupReps = view.findViewById<EditText>(R.id.etWarmupReps)
+        val switchWarmupAfterAlarm = view.findViewById<SwitchCompat>(R.id.switchWarmupAfterAlarm)
+        etWarmupReps.setText(AppPrefs.warmupReps.toString())
+        switchWarmupAfterAlarm.isChecked = AppPrefs.warmupAfterAlarm
+        switchWarmupAfterAlarm.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.warmupAfterAlarm = isChecked
         }
 
         btnSave.setOnClickListener {
+            etWarmupReps.text.toString().toIntOrNull()?.let { AppPrefs.warmupReps = it }
             val kcal = etCaloriesPerMinute.text.toString().toFloatOrNull()
             if (kcal == null || kcal <= 0f) {
                 etCaloriesPerMinute.error = getString(R.string.invalid_number)

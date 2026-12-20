@@ -12,7 +12,9 @@ import com.fitnnes.gym.R
 import com.fitnnes.gym.data.Repository
 import com.fitnnes.gym.editor.ExerciseEditorActivity
 import com.fitnnes.gym.library.ExerciseAdapter
+import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.timer.TimerActivity
+import com.fitnnes.gym.warmup.WarmupActivity
 import com.fitnnes.gym.util.TimeFormat
 import com.fitnnes.gym.workoutdomain.Exercise
 
@@ -46,11 +48,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             startActivity(ExerciseEditorActivity.createIntent(requireContext()))
         }
 
+        view.findViewById<TextView>(R.id.btnWarmupHome).setOnClickListener {
+            startActivity(WarmupActivity.intent(requireContext()))
+        }
+
         refresh(tvOverviewCount, tvOverviewDetail, rvQuickStart, tvEmptyQuickStart)
     }
 
     override fun onResume() {
         super.onResume()
+        view?.findViewById<TextView>(R.id.btnWarmupHome)?.text =
+            getString(R.string.warmup_button, AppPrefs.warmupReps)
         view?.let {
             refresh(
                 it.findViewById(R.id.tvOverviewCount),

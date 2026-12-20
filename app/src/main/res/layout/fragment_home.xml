@@ -116,5 +116,16 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/btnWarmupHome"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_button_outline"
+            android:gravity="center"
+            android:textColor="@color/text_primary"
+            android:textStyle="bold"
+            tools:text="Calentar: 10 flexiones con cámara" />
+
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
