@@ -106,16 +106,21 @@ object Repository {
     // ---------- Importación / exportación ----------
 
     /**
-     * Importa entrenamientos desde un JSON externo. Devuelve la cantidad de
+     * Importa entrenamientos y sesiones desde un JSON externo. Devuelve la cantidad de
      * ejercicios importados. Lanza excepción si el JSON es inválido.
      */
     fun importWorkoutsJson(json: String): Int {
         val imported = WorkoutImportExport.parseImport(json)
-        if (imported.isEmpty()) return 0
-        exercises.addAll(0, imported)
+        if (imported.exercises.isEmpty()) return 0
+        exercises.addAll(0, imported.exercises)
         saveExercises()
-        groupImportedIntoPlans(imported)
-        return imported.size
+        groupImportedIntoPlans(imported.exercises)
+        // Importar sesiones (historial de entrenamientos)
+        if (imported.sessions.isNotEmpty()) {
+            sessions.addAll(0, imported.sessions)
+            saveSessions()
+        }
+        return imported.exercises.size
     }
 
     private fun groupImportedIntoPlans(imported: List<Exercise>) {
@@ -150,9 +155,9 @@ object Repository {
         if (created > 0) savePlans()
     }
 
-    /** Exporta todos los ejercicios actuales a un JSON descargable. */
+    /** Exporta todos los ejercicios y sesiones actuales a un JSON descargable. */
     fun exportWorkoutsJson(): String {
-        return WorkoutImportExport.exportToJson(exercises)
+        return WorkoutImportExport.exportToJson(exercises, sessions)
     }
 
     // ---------- Persistencia ----------
@@ -190,8 +195,7 @@ object Repository {
     }
 
     private fun saveSessions() {
-        // conservamos como máximo 500 sesiones para no crecer indefinidamente
-        while (sessions.size > 500) sessions.removeAt(sessions.size - 1)
+        // Guardamos todas las sesiones sin límite para mantener el historial completo
         prefs.edit().putString(KEY_SESSIONS, gson.toJson(sessions)).apply()
     }
 

@@ -380,7 +380,7 @@ class TimerService : Service() {
             currentPhase = TimerPhase.TRANSITION
             notifyState()
             currentExerciseIndex++
-            loadCurrentExercise()
+            loadCurrentExercise(startPaused = false)
         } else {
             finishTimer()
         }
@@ -433,7 +433,6 @@ class TimerService : Service() {
     }
 
     fun skipPhase() {
-        val wasPaused = isPaused
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         planElapsedSeconds += (steps.getOrNull(stepIndex)?.duration ?: 0) - remainingTime
@@ -441,14 +440,14 @@ class TimerService : Service() {
         stepIndex++
         if (stepIndex < steps.size) {
             updateRoundIfNeeded()
-            runStep(wasPaused)
+            runStep(startPaused = false)
         } else {
             onExerciseFinished()
         }
     }
 
-    /** Reinicia el ejercicio actual desde el principio. */
-    fun restartExercise(startPaused: Boolean = isPaused) {
+    /** Reinicia el ejercicio actual desde el principio. El contador sigue corriendo. */
+    fun restartExercise(startPaused: Boolean = false) {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         stepIndex = 0
@@ -460,41 +459,41 @@ class TimerService : Service() {
     /**
      * Retrocede un bloque/intervalo dentro del ejercicio actual. Si ya estamos en el
      * primer bloque, retrocede al ejercicio anterior del plan (si existe).
+     * El contador sigue corriendo al navegar.
      */
     fun previousStep() {
-        val wasPaused = isPaused
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         if (stepIndex > 0) {
             stepIndex--
             planElapsedSeconds = (planElapsedSeconds - (steps.getOrNull(stepIndex)?.duration ?: 0)).coerceAtLeast(0)
             updateRoundIfNeeded()
-            runStep(wasPaused)
+            runStep(startPaused = false)
         } else {
-            previousExercise(wasPaused)
+            previousExercise(startPaused = false)
         }
     }
 
     /**
      * Avanza un bloque/intervalo dentro del ejercicio actual. Si ya estamos en el
      * último bloque, avanza al siguiente ejercicio del plan (o termina la sesión).
+     * El contador sigue corriendo al navegar.
      */
     fun nextStep() {
-        val wasPaused = isPaused
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         planElapsedSeconds += (steps.getOrNull(stepIndex)?.duration ?: 0) - remainingTime
         stepIndex++
         if (stepIndex < steps.size) {
             updateRoundIfNeeded()
-            runStep(wasPaused)
+            runStep(startPaused = false)
         } else {
             onExerciseFinished()
         }
     }
 
-    /** Salta al ejercicio anterior del plan. */
-    fun previousExercise(startPaused: Boolean = isPaused) {
+    /** Salta al ejercicio anterior del plan. El contador sigue corriendo al cambiar de ejercicio. */
+    fun previousExercise(startPaused: Boolean = false) {
         if (currentExerciseIndex > 0) {
             countDownTimer?.cancel()
             youtubeSafetyTimer?.cancel()
@@ -506,8 +505,8 @@ class TimerService : Service() {
         }
     }
 
-    /** Salta al siguiente ejercicio del plan. */
-    fun nextExercise(startPaused: Boolean = isPaused) {
+    /** Salta al siguiente ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
+    fun nextExercise(startPaused: Boolean = false) {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         if (currentExerciseIndex < planExercises.size - 1) {
@@ -519,7 +518,8 @@ class TimerService : Service() {
         }
     }
 
-    fun skipToFirstExercise(startPaused: Boolean = isPaused) {
+    /** Salta al primer ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
+    fun skipToFirstExercise(startPaused: Boolean = false) {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         currentExerciseIndex = 0
@@ -527,7 +527,8 @@ class TimerService : Service() {
         loadCurrentExercise(startPaused)
     }
 
-    fun skipToLastExercise(startPaused: Boolean = isPaused) {
+    /** Salta al último ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
+    fun skipToLastExercise(startPaused: Boolean = false) {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         currentExerciseIndex = (planExercises.size - 1).coerceAtLeast(0)

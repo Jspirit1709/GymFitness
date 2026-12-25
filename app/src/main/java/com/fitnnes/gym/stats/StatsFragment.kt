@@ -228,11 +228,12 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         calendarGrid.removeAllViews()
         calendarGrid.columnCount = 7
 
-        repeat(firstDayOfWeek) { calendarGrid.addView(calendarDayCell(null, emptyList(), false)) }
+        repeat(firstDayOfWeek) { calendarGrid.addView(calendarDayCell(null, 0, false)) }
         for (day in 1..daysInMonth) {
             val daySessions = sessionsByDay[day].orEmpty()
+            val dayTimeMinutes = daySessions.sumOf { it.durationSeconds } / 60
             val isToday = isCurrentMonth && today.get(Calendar.DAY_OF_MONTH) == day
-            calendarGrid.addView(calendarDayCell(day, daySessions, isToday, year, month))
+            calendarGrid.addView(calendarDayCell(day, dayTimeMinutes, isToday, year, month))
         }
     }
 
@@ -282,8 +283,16 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
 
         cell.setOnClickListener {
             if (sessions.isNotEmpty()) {
+                val totalMinutes = sessions.sumOf { it.durationSeconds } / 60
+                val timeText = if (totalMinutes >= 60) {
+                    val hours = totalMinutes / 60
+                    val mins = totalMinutes % 60
+                    if (hours > 0) "${hours}h ${mins}min" else "${mins}min"
+                } else {
+                    "${totalMinutes}min"
+                }
                 val names = sessions.joinToString(", ") { it.exerciseName }
-                Toast.makeText(requireContext(), names, Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), "$names\nTiempo: $timeText", Toast.LENGTH_SHORT).show()
             } else {
                 ManualWorkoutDays.toggle(dateKey)
                 buildCalendar(monthOffset)

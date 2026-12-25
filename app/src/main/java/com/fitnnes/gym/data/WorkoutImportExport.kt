@@ -38,25 +38,71 @@ data class ImportMediaDto(
     val fileName: String? = null
 )
 
+data class ImportSessionDto(
+    val id: String = "",
+    val exerciseId: String = "",
+    val exerciseName: String = "",
+    val tags: List<String> = emptyList(),
+    val dateMillis: Long = 0L,
+    val durationSeconds: Int = 0,
+    val calories: Int = 0
+)
+
 data class ImportRootDto(
     val exercises: List<ImportExerciseDto>? = null,
-    val media: List<ImportMediaDto>? = null
+    val media: List<ImportMediaDto>? = null,
+    val sessions: List<ImportSessionDto>? = null
 )
 
 object WorkoutImportExport {
     private val gson = Gson()
 
-    fun parseImport(json: String): List<Exercise> {
+    fun parseImport(json: String): ImportData {
         val root = gson.fromJson(json, ImportRootDto::class.java)
         val mediaMap = (root?.media ?: emptyList()).associateBy { it.id }
-        val list = root?.exercises ?: emptyList()
-        return list.map { dto -> dto.toExercise(mediaMap) }
+        val exercises = (root?.exercises ?: emptyList()).map { dto -> dto.toExercise(mediaMap) }
+        val sessions = (root?.sessions ?: emptyList()).map { it.toSession() }
+        return ImportData(exercises = exercises, sessions = sessions)
     }
 
-    fun exportToJson(exercises: List<Exercise>): String {
+    data class ImportData(
+        val exercises: List<Exercise>,
+        val sessions: List<WorkoutSession>
+    )
+
+    fun exportToJson(exercises: List<Exercise>, sessions: List<WorkoutSession>): String {
         val mediaList = mutableListOf<ImportMediaDto>()
         val dtoList = exercises.map { it.toDto(mediaList) }
-        return gson.toJson(ImportRootDto(exercises = dtoList, media = mediaList.ifEmpty { null }))
+        val sessionDtoList = sessions.map { it.toDto() }
+        return gson.toJson(ImportRootDto(
+            exercises = dtoList,
+            media = mediaList.ifEmpty { null },
+            sessions = sessionDtoList.ifEmpty { null }
+        ))
+    }
+
+    private fun ImportSessionDto.toSession(): WorkoutSession {
+        return WorkoutSession(
+            id = id.ifBlank { UUID.randomUUID().toString() },
+            exerciseId = exerciseId,
+            exerciseName = exerciseName,
+            tags = tags,
+            dateMillis = dateMillis,
+            durationSeconds = durationSeconds,
+            calories = calories
+        )
+    }
+
+    private fun WorkoutSession.toDto(): ImportSessionDto {
+        return ImportSessionDto(
+            id = id,
+            exerciseId = exerciseId,
+            exerciseName = exerciseName,
+            tags = tags,
+            dateMillis = dateMillis,
+            durationSeconds = durationSeconds,
+            calories = calories
+        )
     }
 
     private fun isPlayableUri(uri: String?): Boolean {
