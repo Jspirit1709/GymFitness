@@ -221,9 +221,44 @@ class AlarmService : LifecycleService() {
         if (!isRinging) return
         isRinging = false
         AppPrefs.markAlarmDone()
+        val openWarmup = AppPrefs.warmupAfterAlarm
         cleanup()
         notifyListener(motionActive = false)
+        // La cámara ya quedó libre: si está activado, abre el calentamiento con flexiones.
+        if (openWarmup) launchWarmup()
         stopSelf()
+    }
+
+    /**
+     * Abre WarmupActivity (la cámara no puede vivir dentro de la ventana overlay, necesita
+     * una Activity). Como Android a veces bloquea abrir pantallas desde segundo plano,
+     * también se deja una notificación tocable como respaldo.
+     */
+    private fun launchWarmup() {
+        val intent = com.fitnnes.gym.warmup.WarmupActivity.intent(this)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        runCatching { startActivity(intent) }
+            .onFailure { Log.w(TAG, "No se pudo abrir el calentamiento directo", it) }
+
+        runCatching {
+            val pi = PendingIntent.getActivity(
+                this, 7, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(this, CHANNEL_ALARM)
+                .setSmallIcon(R.drawable.ic_alarm)
+                .setContentTitle(getString(R.string.warmup_notification_title))
+                .setContentText(getString(R.string.warmup_notification_text, AppPrefs.warmupReps))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .setFullScreenIntent(pi, true)
+                .build()
+            getSystemService(NotificationManager::class.java)
+                .notify(com.fitnnes.gym.warmup.WarmupActivity.NOTIFICATION_ID, n)
+        }.onFailure { Log.w(TAG, "No se pudo publicar la notificación de calentamiento", it) }
     }
 
     /** Apaga todo sin marcar la alarma como cumplida (p. ej. force-stop lógico). */

@@ -22,4 +22,16 @@ object ManualWorkoutDays {
         if (!set.add(dateKey)) set.remove(dateKey)
         prefs.edit().putStringSet(KEY_DAYS, set).apply()
     }
+
+    /** Todos los días marcados a mano ("yyyy-MM-dd"). */
+    fun getAll(): Set<String> = HashSet(prefs.getStringSet(KEY_DAYS, emptySet()) ?: emptySet())
+
+    /** Une [days] a los ya marcados (no borra los existentes). Devuelve cuántos eran nuevos. */
+    fun addAll(days: Collection<String>): Int {
+        val set = getAll().toMutableSet()
+        val before = set.size
+        set.addAll(days.filter { it.isNotBlank() })
+        prefs.edit().putStringSet(KEY_DAYS, set).apply()
+        return set.size - before
+    }
 }

@@ -51,6 +51,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var tvMediaInfo: TextView
     private lateinit var tvSet: TextView
     private lateinit var tvRemainingSmall: TextView
+    private lateinit var tvDayTimer: TextView
     private lateinit var tvNextExercise: TextView
     private lateinit var tvPlanTime: TextView
     private lateinit var tvPlanName: TextView
@@ -85,6 +86,16 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private var exercisePlan: ExercisePlan? = null
 
     private var mediaPanelVisible = false
+    private var currentRepsText: String? = null
+
+    // Refresca cada segundo el contador del día (arriba al centro).
+    private val dayUiHandler = Handler(Looper.getMainLooper())
+    private val dayUiRefresh = object : Runnable {
+        override fun run() {
+            refreshDayTimer()
+            dayUiHandler.postDelayed(this, 1000L)
+        }
+    }
     private var currentMediaUri: String? = null
     private var currentMediaType: MediaType = MediaType.NONE
     private var currentVideoPlayer: MediaPlayer? = null
@@ -146,6 +157,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvMediaInfo = findViewById(R.id.tvMediaInfo)
         tvSet = findViewById(R.id.tvSet)
         tvRemainingSmall = findViewById(R.id.tvRemainingSmall)
+        tvDayTimer = findViewById(R.id.tvDayTimer)
         tvNextExercise = findViewById(R.id.tvNextExercise)
         tvPlanTime = findViewById(R.id.tvPlanTime)
         tvPlanName = findViewById(R.id.tvPlanName)
@@ -192,6 +204,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
                 mediaContainer.visibility = View.GONE
                 ivPhaseIcon.visibility = View.VISIBLE
                 stopVideoPlayback()
+                syncCenterVisibility()
             }
             true // consumido: evita el diálogo de error por defecto del sistema
         }
@@ -296,8 +309,9 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         btnSkipStart.visibility = if (inPlan) View.VISIBLE else View.GONE
         btnSkipEnd.visibility = if (inPlan) View.VISIBLE else View.GONE
         val repsText = state.repetitions?.let { "$it Rep." }
-        tvReps.visibility = if (repsText != null) View.VISIBLE else View.GONE
+        currentRepsText = repsText
         tvReps.text = repsText ?: ""
+        syncCenterVisibility()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
         tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
 
@@ -386,6 +400,23 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
      * en el peor caso, se oculta el panel de media y el timer sigue corriendo solo.
      */
     private fun renderMediaPanel() {
+        renderMediaPanelInternal()
+        syncCenterVisibility()
+    }
+
+    /**
+     * Con el panel de media abierto, el cronómetro grande y las repeticiones se ocultan
+     * (ya salen en la franja de abajo de la imagen) para que todo entre sin taparse;
+     * sin panel, vuelven a verse como siempre.
+     */
+    private fun syncCenterVisibility() {
+        val showingMedia = mediaContainer.visibility == View.VISIBLE
+        tvTimer.visibility = if (showingMedia) View.GONE else View.VISIBLE
+        tvReps.visibility =
+            if (currentRepsText != null && !showingMedia) View.VISIBLE else View.GONE
+    }
+
+    private fun renderMediaPanelInternal() {
         try {
             if (!mediaPanelVisible || currentMediaUri.isNullOrBlank()) {
                 mediaContainer.visibility = View.GONE
@@ -616,6 +647,18 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         return String.format("%02d:%02d", mins, secs)
     }
 
+    private fun formatDay(seconds: Int): String {
+        val h = seconds / 3600
+        val m = (seconds % 3600) / 60
+        val sec = seconds % 60
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, sec)
+        else String.format("%02d:%02d", m, sec)
+    }
+
+    private fun refreshDayTimer() {
+        tvDayTimer.text = formatDay(AppPrefs.todayActiveSeconds)
+    }
+
     private fun goToMenu() {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
@@ -624,9 +667,12 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     override fun onResume() {
         super.onResume()
         refreshCornerCamera()
+        dayUiHandler.removeCallbacks(dayUiRefresh)
+        dayUiHandler.post(dayUiRefresh)
     }
 
     override fun onPause() {
+        dayUiHandler.removeCallbacks(dayUiRefresh)
         CornerCamera.detach()
         super.onPause()
     }

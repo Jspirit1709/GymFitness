@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.fitnnes.gym.R
 import com.fitnnes.gym.data.Repository
+import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.data.ManualWorkoutDays
 import com.fitnnes.gym.data.WorkoutSession
 import com.fitnnes.gym.util.TimeFormat
@@ -146,7 +147,11 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
             else -> "${sessions.size}"
         }
 
-        val totalSeconds = sessions.sumOf { it.durationSeconds }
+        // Tiempo total = lo mayor entre las sesiones terminadas y el contador del día
+        // (el contador también suma los ejercicios que se dejaron a medias).
+        val sessionSeconds = sessions.sumOf { it.durationSeconds }
+        val dayCounterSeconds = AppPrefs.activeSecondsBetween(start, end)
+        val totalSeconds = maxOf(sessionSeconds, dayCounterSeconds)
         tvStatTotal.text = TimeFormat.readable(totalSeconds)
 
         val activeSeconds = sessions.sumOf { session ->
@@ -253,7 +258,8 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         if (day == null) return cell
 
         val dateKey = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
-        val marked = sessions.isNotEmpty() || ManualWorkoutDays.isMarked(dateKey)
+        val marked = sessions.isNotEmpty() || ManualWorkoutDays.isMarked(dateKey) ||
+            AppPrefs.activeSecondsOf(dateKey) >= 60
         val circleSize = (30 * density).toInt()
         val background = View(requireContext()).apply {
             layoutParams = FrameLayout.LayoutParams(circleSize, circleSize, Gravity.CENTER)

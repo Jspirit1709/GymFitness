@@ -74,6 +74,15 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.GymFitness.Alarm" />
 
+        <activity
+            android:name=".warmup.WarmupActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
         <service
             android:name=".timer.TimerService"
             android:exported="false"
