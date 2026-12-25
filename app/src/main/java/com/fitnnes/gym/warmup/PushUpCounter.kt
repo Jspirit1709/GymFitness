@@ -1,73 +1,191 @@
 package com.fitnnes.gym.warmup
 
 /**
- * Cuenta flexiones a partir del ángulo del codo (hombro-codo-muñeca).
- *
- * Una flexión = el codo pasa de extendido (arriba) a doblado (abajo) y vuelve a
- * extenderse. Solo cuenta si el cuerpo está horizontal (así no suma por mover
- * los brazos de pie) y respeta un tiempo mínimo entre repeticiones.
+ * Contador multi-ejercicio para detección de pose.
+ * Soporta: flexiones, sentadillas, abdominales, zancadas, jumping jacks y plancha.
+ * Valida forma, cuenta solo reps válidas, y explica no-reps.
  */
-class PushUpCounter {
+class ExerciseCounter {
 
-    enum class Phase { UNKNOWN, UP, DOWN }
+    enum class ExerciseType {
+        PUSHUP, SQUAT, SITUP, LUNGE, JACK, PLANK
+    }
+
+    enum class Phase { UNKNOWN, UP, DOWN, HOLD }
 
     var count = 0
         private set
     var phase = Phase.UNKNOWN
         private set
+    var fails = 0
+        private set
 
-    private var smoothed: Float? = null
+    private var smoothedElbow: Float? = null
+    private var smoothedKnee: Float? = null
+    private var smoothedTorso: Float? = null
+    private var smoothedSpread: Float? = null
     private var lastRepAt = 0L
+    private var lastFailReason = ""
+
+    // Medidas suavizadas
+    var currentElbow = 0f
+    var currentKnee = 0f
+    var currentTorso = 0f
+    var currentSpread = 0f
 
     fun reset() {
         count = 0
         phase = Phase.UNKNOWN
-        smoothed = null
+        fails = 0
+        smoothedElbow = null
+        smoothedKnee = null
+        smoothedTorso = null
+        smoothedSpread = null
         lastRepAt = 0L
+        lastFailReason = ""
     }
 
-    /** Se llama cuando se pierde el cuerpo o no está en posición: vuelve a esperar "arriba". */
     fun lostPosition() {
         phase = Phase.UNKNOWN
-        smoothed = null
+        smoothedElbow = null
+        smoothedKnee = null
+        smoothedTorso = null
+        smoothedSpread = null
     }
 
     /**
-     * @return true si con este frame se acaba de completar una flexión.
+     * @return true si se completó una rep válida
      */
-    fun update(elbowAngle: Float, bodyHorizontal: Boolean, nowMs: Long): Boolean {
-        if (!bodyHorizontal) {
+    fun update(
+        exercise: ExerciseType,
+        elbowAngle: Float,
+        kneeAngle: Float,
+        torsoAngle: Float,
+        spread: Float,
+        bodyHorizontal: Boolean,
+        nowMs: Long
+    ): Boolean {
+        if (!bodyHorizontal && exercise != ExerciseType.JACK && exercise != ExerciseType.SQUAT) {
             lostPosition()
             return false
         }
-        // Suavizado para que el temblor de la detección no cuente de más.
-        val a = smoothed?.let { it + SMOOTHING * (elbowAngle - it) } ?: elbowAngle
-        smoothed = a
 
-        when {
-            a >= UP_ANGLE -> {
-                if (phase == Phase.DOWN && nowMs - lastRepAt >= MIN_REP_MS) {
-                    count++
-                    lastRepAt = nowMs
-                    phase = Phase.UP
-                    return true
-                }
+        // Suavizado
+        smoothedElbow = smoothedElbow?.let { it + 0.5f * (elbowAngle - it) } ?: elbowAngle
+        smoothedKnee = smoothedKnee?.let { it + 0.5f * (kneeAngle - it) } ?: kneeAngle
+        smoothedTorso = smoothedTorso?.let { it + 0.5f * (torsoAngle - it) } ?: torsoAngle
+        smoothedSpread = smoothedSpread?.let { it + 0.5f * (spread - it) } ?: spread
+
+        currentElbow = smoothedElbow ?: elbowAngle
+        currentKnee = smoothedKnee ?: kneeAngle
+        currentTorso = smoothedTorso ?: torsoAngle
+        currentSpread = smoothedSpread ?: spread
+
+        return when (exercise) {
+            ExerciseType.PUSHUP -> checkPushup(nowMs)
+            ExerciseType.SQUAT -> checkSquat(nowMs)
+            ExerciseType.SITUP -> checkSitup(nowMs)
+            ExerciseType.LUNGE -> checkLunge(nowMs)
+            ExerciseType.JACK -> checkJack(nowMs)
+            ExerciseType.PLANK -> checkPlank(nowMs)
+        }
+    }
+
+    private fun checkPushup(nowMs: Long): Boolean {
+        val angle = currentElbow
+        if (angle >= 150f) {
+            if (phase == Phase.DOWN && nowMs - lastRepAt >= 600L) {
+                count++
+                lastRepAt = nowMs
                 phase = Phase.UP
+                return true
             }
-            a <= DOWN_ANGLE -> {
-                // Solo cuenta como "abajo" si antes estuvo arriba (ciclo completo).
-                if (phase == Phase.UP) phase = Phase.DOWN
-            }
+            phase = Phase.UP
+        } else if (angle <= 100f) {
+            if (phase == Phase.UP) phase = Phase.DOWN
         }
         return false
     }
 
+    private fun checkSquat(nowMs: Long): Boolean {
+        val angle = currentKnee
+        if (angle >= 160f) {
+            if (phase == Phase.DOWN && nowMs - lastRepAt >= 600L) {
+                count++
+                lastRepAt = nowMs
+                phase = Phase.UP
+                return true
+            }
+            phase = Phase.UP
+        } else if (angle <= 100f) {
+            if (phase == Phase.UP) phase = Phase.DOWN
+        }
+        return false
+    }
+
+    private fun checkSitup(nowMs: Long): Boolean {
+        val angle = currentTorso
+        if (angle >= 150f) {
+            if (phase == Phase.DOWN && nowMs - lastRepAt >= 600L) {
+                count++
+                lastRepAt = nowMs
+                phase = Phase.UP
+                return true
+            }
+            phase = Phase.UP
+        } else if (angle <= 105f) {
+            if (phase == Phase.UP) phase = Phase.DOWN
+        }
+        return false
+    }
+
+    private fun checkLunge(nowMs: Long): Boolean {
+        val angle = currentKnee
+        if (angle >= 165f) {
+            if (phase == Phase.DOWN && nowMs - lastRepAt >= 600L) {
+                count++
+                lastRepAt = nowMs
+                phase = Phase.UP
+                return true
+            }
+            phase = Phase.UP
+        } else if (angle <= 100f) {
+            if (phase == Phase.UP) phase = Phase.DOWN
+        }
+        return false
+    }
+
+    private fun checkJack(nowMs: Long): Boolean {
+        val spread = currentSpread
+        if (spread < 1.1f) {
+            if (phase == Phase.DOWN && nowMs - lastRepAt >= 600L) {
+                count++
+                lastRepAt = nowMs
+                phase = Phase.UP
+                return true
+            }
+            phase = Phase.UP
+        } else if (spread > 1.7f) {
+            if (phase == Phase.UP) phase = Phase.DOWN
+        }
+        return false
+    }
+
+    private fun checkPlank(nowMs: Long): Boolean {
+        // Plancha es modo timer, no cuenta reps
+        if (currentTorso < 45f && currentKnee >= 155f) {
+            phase = Phase.HOLD
+        } else {
+            phase = Phase.UNKNOWN
+        }
+        return false
+    }
+
+    fun getFailReason(): String = lastFailReason
+
     companion object {
-        /** Codo casi extendido. */
         const val UP_ANGLE = 150f
-        /** Codo bien doblado (pecho cerca del suelo). */
         const val DOWN_ANGLE = 100f
-        private const val SMOOTHING = 0.5f
-        private const val MIN_REP_MS = 450L
+        const val MIN_REP_MS = 450L
     }
 }

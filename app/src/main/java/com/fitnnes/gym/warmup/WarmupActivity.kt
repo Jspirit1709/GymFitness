@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,7 +14,9 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ArrayAdapter
 import android.widget.ProgressBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -61,6 +64,12 @@ class WarmupActivity : AppCompatActivity() {
         fun intent(context: Context): Intent = Intent(context, WarmupActivity::class.java)
     }
 
+    enum class Difficulty {
+        RELAXED,
+        NORMAL,
+        STRICT
+    }
+
     private lateinit var previewView: PreviewView
     private lateinit var overlay: PoseOverlayView
     private lateinit var progress: ProgressBar
@@ -69,8 +78,17 @@ class WarmupActivity : AppCompatActivity() {
     private lateinit var tvHint: TextView
     private lateinit var btnFlip: TextView
     private lateinit var btnEmergency: TextView
+    private lateinit var spinnerDifficulty: Spinner
+    private lateinit var btnPushup: TextView
+    private lateinit var btnSquat: TextView
+    private lateinit var btnSitup: TextView
+    private lateinit var btnLunge: TextView
+    private lateinit var btnJack: TextView
+    private lateinit var btnPlank: TextView
 
-    private val counter = PushUpCounter()
+    private val counter = ExerciseCounter()
+    private var currentExercise = ExerciseCounter.ExerciseType.PUSHUP
+    private var difficulty = Difficulty.NORMAL
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private var detector: PoseDetector? = null
@@ -110,6 +128,13 @@ class WarmupActivity : AppCompatActivity() {
         tvHint = findViewById(R.id.tvWarmupHint)
         btnFlip = findViewById(R.id.btnWarmupFlip)
         btnEmergency = findViewById(R.id.btnWarmupEmergency)
+        spinnerDifficulty = findViewById(R.id.spinnerDifficulty)
+        btnPushup = findViewById(R.id.btnPushup)
+        btnSquat = findViewById(R.id.btnSquat)
+        btnSitup = findViewById(R.id.btnSitup)
+        btnLunge = findViewById(R.id.btnLunge)
+        btnJack = findViewById(R.id.btnJack)
+        btnPlank = findViewById(R.id.btnPlank)
 
         target = AppPrefs.warmupReps
         useFront = AppPrefs.warmupFrontCamera
@@ -118,6 +143,29 @@ class WarmupActivity : AppCompatActivity() {
         tvCount.text = "0"
         tvTarget.text = getString(R.string.warmup_target, target)
         tvHint.setText(R.string.warmup_hint_start)
+
+        // Configurar spinner de dificultad
+        val difficulties = arrayOf("Relajada", "Normal", "Estricta")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, difficulties)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerDifficulty.adapter = adapter
+        spinnerDifficulty.setSelection(1) // Normal por defecto
+        spinnerDifficulty.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>, view: View?, position: Int, id: Long) {
+                difficulty = when (position) {
+                    0 -> Difficulty.RELAXED
+                    1 -> Difficulty.NORMAL
+                    2 -> Difficulty.STRICT
+                    else -> Difficulty.NORMAL
+                }
+                counter.reset()
+                updateExerciseUI()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>) {}
+        }
+
+        // Configurar botones de ejercicios
+        setupExerciseButtons()
 
         // Sin "atrás": solo se sale haciendo las flexiones.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -283,24 +331,160 @@ class WarmupActivity : AppCompatActivity() {
 
     private fun handlePose(pose: Pose, w: Int, h: Int, mirrored: Boolean) {
         if (finished) return
-        overlay.setPose(pose, w, h, mirrored)
 
         val side = pickSide(pose)
         if (side == null) {
             counter.lostPosition()
             tvHint.setText(R.string.warmup_hint_visible)
-            return
-        }
-        val horizontal = isBodyHorizontal(side)
-        if (!horizontal) {
-            counter.lostPosition()
-            tvHint.setText(R.string.warmup_hint_position)
+            overlay.setPose(pose, w, h, mirrored, false, 0f, PoseOverlayView.JointType.ELBOW, 0f, PoseOverlayView.ExerciseType.PUSHUP)
             return
         }
 
-        tvHint.setText(R.string.warmup_hint_go)
-        val counted = counter.update(elbowAngle(side), true, System.currentTimeMillis())
+        val elbowAngle = elbowAngle(side)
+        val kneeAngle = if (side.ref != null) {
+            // Calcular ángulo de rodilla si hay referencia
+            val hip = side.ref ?: side.shoulder
+            val ankle = pose.getPoseLandmark(if (side == buildSide(pose, 11, 13, 15, 23, 25, 27)?.let { 27 } else 28) ?: return null
+            val dx = hip.position.x - ankle.position.x
+            val dy = hip.position.y - ankle.position.y
+            val dot = dx * 0f + dy * 1f
+            val mag = Math.sqrt((dx * dx + dy * dy).toDouble())
+            if (mag < 1e-3) 180f else Math.toDegrees(Math.acos((dot / mag).coerceIn(-1.0, 1.0))).toFloat()
+        } else 180f
+
+        val torsoAngle = isBodyHorizontal(side).let { if (it) 0f else 90f }
+        val spread = calculateSpread(pose)
+        val horizontal = isBodyHorizontal(side)
+
+        // Determinar validez según ejercicio y dificultad
+        val isValid = when (currentExercise) {
+            ExerciseCounter.ExerciseType.PUSHUP -> horizontal && elbowAngle >= getDifficultyThreshold("pushTop")
+            ExerciseCounter.ExerciseType.SQUAT -> kneeAngle >= getDifficultyThreshold("sqUp")
+            ExerciseCounter.ExerciseType.SITUP -> torsoAngle >= getDifficultyThreshold("sitUp")
+            ExerciseCounter.ExerciseType.LUNGE -> kneeAngle >= getDifficultyThreshold("lgUp") && spread > 0.5f && spread < 2.6f
+            ExerciseCounter.ExerciseType.JACK -> spread < getDifficultyThreshold("jackClose") && spread > 0.1f
+            ExerciseCounter.ExerciseType.PLANK -> torsoAngle < 45f && kneeAngle >= 155f
+        }
+
+        val counted = counter.update(
+            currentExercise,
+            elbowAngle,
+            kneeAngle,
+            torsoAngle,
+            spread,
+            horizontal,
+            System.currentTimeMillis()
+        )
+
+        // Calcular gauge de profundidad
+        val gauge = when (currentExercise) {
+            ExerciseCounter.ExerciseType.PUSHUP -> 1f - (elbowAngle / getDifficultyThreshold("pushTop"))
+            ExerciseCounter.ExerciseType.SQUAT -> 1f - (kneeAngle / getDifficultyThreshold("sqUp"))
+            ExerciseCounter.ExerciseType.SITUP -> 1f - (torsoAngle / getDifficultyThreshold("sitUp"))
+            ExerciseCounter.ExerciseType.LUNGE -> 1f - (kneeAngle / getDifficultyThreshold("lgUp"))
+            ExerciseCounter.ExerciseType.JACK -> min(spread / 2f, 1f)
+            ExerciseCounter.ExerciseType.PLANK -> max(0f, 1f - (torsoAngle / 45f))
+        }
+
+        val jointType = when (currentExercise) {
+            ExerciseCounter.ExerciseType.PUSHUP -> PoseOverlayView.JointType.ELBOW
+            ExerciseCounter.ExerciseType.SQUAT -> PoseOverlayView.JointType.KNEE
+            ExerciseCounter.ExerciseType.SITUP -> PoseOverlayView.JointType.HIP
+            ExerciseCounter.ExerciseType.LUNGE -> PoseOverlayView.JointType.KNEE
+            ExerciseCounter.ExerciseType.JACK -> PoseOverlayView.JointType.KNEE
+            ExerciseCounter.ExerciseType.PLANK -> PoseOverlayView.JointType.HIP
+        }
+
+        overlay.setPose(
+            pose, w, h, mirrored,
+            isValid,
+            when (jointType) {
+                PoseOverlayView.JointType.ELBOW -> counter.currentElbow
+                PoseOverlayView.JointType.KNEE -> counter.currentKnee
+                PoseOverlayView.JointType.HIP -> counter.currentTorso
+            },
+            jointType,
+            gauge.coerceIn(0f, 1f),
+            when (currentExercise) {
+                ExerciseCounter.ExerciseType.PUSHUP -> PoseOverlayView.ExerciseType.PUSHUP
+                ExerciseCounter.ExerciseType.SQUAT -> PoseOverlayView.ExerciseType.SQUAT
+                ExerciseCounter.ExerciseType.SITUP -> PoseOverlayView.ExerciseType.SITUP
+                ExerciseCounter.ExerciseType.LUNGE -> PoseOverlayView.ExerciseType.LUNGE
+                ExerciseCounter.ExerciseType.JACK -> PoseOverlayView.ExerciseType.JACK
+                ExerciseCounter.ExerciseType.PLANK -> PoseOverlayView.ExerciseType.PLANK
+            }
+        )
+
+        if (!isValid) {
+            tvHint.setText(getValidationMessage())
+        } else {
+            tvHint.setText(R.string.warmup_hint_go)
+        }
+
         if (counted) onRepCounted()
+    }
+
+    private fun calculateSpread(pose: Pose): Float {
+        val leftAnkle = pose.getPoseLandmark(PoseLandmark.LEFT_ANKLE) ?: return 0f
+        val rightAnkle = pose.getPoseLandmark(PoseLandmark.RIGHT_ANKLE) ?: return 0f
+        val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER) ?: return 0f
+        val rightShoulder = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER) ?: return 0f
+        
+        val shoulderWidth = Math.abs(leftShoulder.position.x - rightShoulder.position.x)
+        if (shoulderWidth < 1f) return 0f
+        return Math.abs(leftAnkle.position.x - rightAnkle.position.x) / shoulderWidth
+    }
+
+    private fun getDifficultyThreshold(key: String): Float {
+        return when (difficulty) {
+            Difficulty.RELAXED -> when (key) {
+                "pushTop" -> 140f
+                "pushDepth" -> 110f
+                "sqUp" -> 148f
+                "sqDown" -> 118f
+                "sitUp" -> 138f
+                "lgUp" -> 158f
+                "lgDown" -> 112f
+                "jackClose" -> 1.1f
+                "jackWide" -> 1.45f
+                else -> 150f
+            }
+            Difficulty.NORMAL -> when (key) {
+                "pushTop" -> 160f
+                "pushDepth" -> 95f
+                "sqUp" -> 160f
+                "sqDown" -> 100f
+                "sitUp" -> 150f
+                "lgUp" -> 165f
+                "lgDown" -> 100f
+                "jackClose" -> 0.9f
+                "jackWide" -> 1.7f
+                else -> 150f
+            }
+            Difficulty.STRICT -> when (key) {
+                "pushTop" -> 170f
+                "pushDepth" -> 80f
+                "sqUp" -> 168f
+                "sqDown" -> 90f
+                "sitUp" -> 158f
+                "lgUp" -> 170f
+                "lgDown" -> 90f
+                "jackClose" -> 0.78f
+                "jackWide" -> 1.95f
+                else -> 170f
+            }
+        }
+    }
+
+    private fun getValidationMessage(): Int {
+        return when (currentExercise) {
+            ExerciseCounter.ExerciseType.PUSHUP -> R.string.warmup_hint_position
+            ExerciseCounter.ExerciseType.SQUAT -> R.string.warmup_hint_position
+            ExerciseCounter.ExerciseType.SITUP -> R.string.warmup_hint_position
+            ExerciseCounter.ExerciseType.LUNGE -> R.string.warmup_hint_position
+            ExerciseCounter.ExerciseType.JACK -> R.string.warmup_hint_position
+            ExerciseCounter.ExerciseType.PLANK -> R.string.warmup_hint_position
+        }
     }
 
     private fun onRepCounted() {
@@ -332,5 +516,75 @@ class WarmupActivity : AppCompatActivity() {
         detector = null
         executor.shutdown()
         super.onDestroy()
+    }
+
+    private fun setupExerciseButtons() {
+        val exerciseButtons = mapOf(
+            btnPushup to ExerciseCounter.ExerciseType.PUSHUP,
+            btnSquat to ExerciseCounter.ExerciseType.SQUAT,
+            btnSitup to ExerciseCounter.ExerciseType.SITUP,
+            btnLunge to ExerciseCounter.ExerciseType.LUNGE,
+            btnJack to ExerciseCounter.ExerciseType.JACK,
+            btnPlank to ExerciseCounter.ExerciseType.PLANK
+        )
+
+        for ((btn, exercise) in exerciseButtons) {
+            btn.setOnClickListener {
+                currentExercise = exercise
+                counter.reset()
+                tvCount.text = "0"
+                progress.progress = 0
+                updateExerciseUI()
+            }
+        }
+
+        updateExerciseUI()
+    }
+
+    private fun updateExerciseUI() {
+        val exerciseNames = mapOf(
+            ExerciseCounter.ExerciseType.PUSHUP to "Flexiones",
+            ExerciseCounter.ExerciseType.SQUAT to "Sentadillas",
+            ExerciseCounter.ExerciseType.SITUP to "Abdominales",
+            ExerciseCounter.ExerciseType.LUNGE to "Zancadas",
+            ExerciseCounter.ExerciseType.JACK to "Jumping Jacks",
+            ExerciseCounter.ExerciseType.PLANK to "Plancha"
+        )
+
+        val exerciseHints = mapOf(
+            ExerciseCounter.ExerciseType.PUSHUP to "De lado a la cámara, cuerpo en línea recta.",
+            ExerciseCounter.ExerciseType.SQUAT to "De frente, pies a la anchura de los hombros.",
+            ExerciseCounter.ExerciseType.SITUP to "De lado, tumbado, rodillas dobladas.",
+            ExerciseCounter.ExerciseType.LUNGE to "De lado, paso largo, tronco recto.",
+            ExerciseCounter.ExerciseType.JACK to "De frente y de cuerpo entero, con sitio.",
+            ExerciseCounter.ExerciseType.PLANK to "De lado. Aquí se cuenta tiempo, no reps."
+        )
+
+        tvTarget.text = when (currentExercise) {
+            ExerciseCounter.ExerciseType.PLANK -> "Tiempo"
+            else -> getString(R.string.warmup_target, target)
+        }
+        tvHint.text = exerciseHints[currentExercise] ?: ""
+
+        // Actualizar estado visual de botones
+        val buttons = listOf(btnPushup, btnSquat, btnSitup, btnLunge, btnJack, btnPlank)
+        val selectedBtn = when (currentExercise) {
+            ExerciseCounter.ExerciseType.PUSHUP -> btnPushup
+            ExerciseCounter.ExerciseType.SQUAT -> btnSquat
+            ExerciseCounter.ExerciseType.SITUP -> btnSitup
+            ExerciseCounter.ExerciseType.LUNGE -> btnLunge
+            ExerciseCounter.ExerciseType.JACK -> btnJack
+            ExerciseCounter.ExerciseType.PLANK -> btnPlank
+        }
+
+        for (btn in buttons) {
+            if (btn == selectedBtn) {
+                btn.background.setTint(Color.parseColor("#46ff8a"))
+                btn.setTextColor(Color.parseColor("#04170c"))
+            } else {
+                btn.background.setTint(Color.parseColor("#121a15"))
+                btn.setTextColor(Color.parseColor("#e6f5ea"))
+            }
+        }
     }
 }
