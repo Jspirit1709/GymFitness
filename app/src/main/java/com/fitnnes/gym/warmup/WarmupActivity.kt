@@ -343,13 +343,20 @@ class WarmupActivity : AppCompatActivity() {
         val elbowAngle = elbowAngle(side)
         val kneeAngle = if (side.ref != null) {
             // Calcular ángulo de rodilla si hay referencia
-            val hip = side.ref ?: side.shoulder
-            val ankle = pose.getPoseLandmark(if (side == buildSide(pose, 11, 13, 15, 23, 25, 27)?.let { 27 } else 28) ?: return null
-            val dx = hip.position.x - ankle.position.x
-            val dy = hip.position.y - ankle.position.y
-            val dot = dx * 0f + dy * 1f
-            val mag = Math.sqrt((dx * dx + dy * dy).toDouble())
-            if (mag < 1e-3) 180f else Math.toDegrees(Math.acos((dot / mag).coerceIn(-1.0, 1.0))).toFloat()
+            val hip = side.ref
+            val ankleType = if (side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER) {
+                PoseLandmark.LEFT_ANKLE
+            } else {
+                PoseLandmark.RIGHT_ANKLE
+            }
+            val ankle = pose.getPoseLandmark(ankleType)
+            if (ankle != null) {
+                val dx = hip.position.x - ankle.position.x
+                val dy = hip.position.y - ankle.position.y
+                val dot = dx * 0f + dy * 1f
+                val mag = sqrt((dx * dx + dy * dy).toDouble())
+                if (mag < 1e-3) 180f else Math.toDegrees(acos((dot / mag).coerceIn(-1.0, 1.0))).toFloat()
+            } else 180f
         } else 180f
 
         val torsoAngle = isBodyHorizontal(side).let { if (it) 0f else 90f }
@@ -382,8 +389,8 @@ class WarmupActivity : AppCompatActivity() {
             ExerciseCounter.ExerciseType.SQUAT -> 1f - (kneeAngle / getDifficultyThreshold("sqUp"))
             ExerciseCounter.ExerciseType.SITUP -> 1f - (torsoAngle / getDifficultyThreshold("sitUp"))
             ExerciseCounter.ExerciseType.LUNGE -> 1f - (kneeAngle / getDifficultyThreshold("lgUp"))
-            ExerciseCounter.ExerciseType.JACK -> min(spread / 2f, 1f)
-            ExerciseCounter.ExerciseType.PLANK -> max(0f, 1f - (torsoAngle / 45f))
+            ExerciseCounter.ExerciseType.JACK -> minOf(spread / 2f, 1f)
+            ExerciseCounter.ExerciseType.PLANK -> maxOf(0f, 1f - (torsoAngle / 45f))
         }
 
         val jointType = when (currentExercise) {

@@ -64,9 +64,8 @@ class PoseOverlayView @JvmOverloads constructor(
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = 16f * density
-        strokeWidth = 4f * density
-        style = Paint.Style.FILL_AND_STROKE
-        strokeColor = Color.BLACK
+        style = Paint.Style.FILL
+        setShadowLayer(4f * density, 0f, 0f, Color.BLACK)
     }
     private val depthBarBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#ffffff44")
@@ -113,7 +112,7 @@ class PoseOverlayView @JvmOverloads constructor(
         PoseLandmark.RIGHT_KNEE to PoseLandmark.RIGHT_HEEL,
         PoseLandmark.LEFT_ANKLE to PoseLandmark.LEFT_HEEL,
         PoseLandmark.RIGHT_ANKLE to PoseLandmark.RIGHT_HEEL,
-        PoseLandmark.LEFT_ANKLE to PoseLandmark_LEFT_FOOT_INDEX,
+        PoseLandmark.LEFT_ANKLE to PoseLandmark.LEFT_FOOT_INDEX,
         PoseLandmark.RIGHT_ANKLE to PoseLandmark.RIGHT_FOOT_INDEX,
         PoseLandmark.LEFT_HEEL to PoseLandmark.LEFT_FOOT_INDEX,
         PoseLandmark.RIGHT_HEEL to PoseLandmark.RIGHT_FOOT_INDEX

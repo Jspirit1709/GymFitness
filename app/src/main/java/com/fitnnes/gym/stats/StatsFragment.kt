@@ -233,12 +233,11 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         calendarGrid.removeAllViews()
         calendarGrid.columnCount = 7
 
-        repeat(firstDayOfWeek) { calendarGrid.addView(calendarDayCell(null, 0, false)) }
+        repeat(firstDayOfWeek) { calendarGrid.addView(calendarDayCell(null, emptyList(), false)) }
         for (day in 1..daysInMonth) {
             val daySessions = sessionsByDay[day].orEmpty()
-            val dayTimeMinutes = daySessions.sumOf { it.durationSeconds } / 60
             val isToday = isCurrentMonth && today.get(Calendar.DAY_OF_MONTH) == day
-            calendarGrid.addView(calendarDayCell(day, dayTimeMinutes, isToday, year, month))
+            calendarGrid.addView(calendarDayCell(day, daySessions, isToday, year, month))
         }
     }
 
