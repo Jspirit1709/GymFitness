@@ -5,6 +5,8 @@ import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.TimePickerDialog
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,6 +32,7 @@ import com.fitnnes.gym.alarm.AlarmScheduler
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.data.Repository
 import com.fitnnes.gym.menu.MainActivity
+import com.fitnnes.gym.unlock.GymDeviceAdminReceiver
 import com.google.android.material.chip.Chip
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
@@ -518,7 +521,32 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         if (!isIgnoringBatteryOptimizations(ctx)) {
             openBatterySettings()
+            return
         }
+        if (!isDeviceAdminActive(ctx)) {
+            openDeviceAdminSettings()
+        }
+    }
+
+    private fun isDeviceAdminActive(ctx: Context): Boolean {
+        val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+            ?: return false
+        return dpm.isAdminActive(ComponentName(ctx, GymDeviceAdminReceiver::class.java))
+    }
+
+    private fun openDeviceAdminSettings() {
+        val ctx = requireContext()
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(
+                DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                ComponentName(ctx, GymDeviceAdminReceiver::class.java)
+            )
+            putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "Evita que el sistema cierre o desinstale GymFitness."
+            )
+        }
+        tryStart(intent)
     }
 
     private fun packageUri(): Uri = Uri.parse("package:${requireContext().packageName}")
