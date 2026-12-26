@@ -49,6 +49,11 @@ class UnlockActivity : AppCompatActivity() {
         private const val MIN_LIKELIHOOD = 0.5f
         private const val MAX_BODY_TILT_DEG = 40.0
         private const val REQUIRED_REPS = 1
+        const val EXTRA_FROM_PHONE_UNLOCK = "com.fitnnes.gym.FROM_PHONE_UNLOCK"
+
+        @Volatile
+        var isActive = false
+            private set
 
         fun intent(context: Context): Intent = Intent(context, UnlockActivity::class.java)
     }
@@ -294,12 +299,25 @@ class UnlockActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isActive = true
+    }
+
+    override fun onPause() {
+        isActive = false
+        super.onPause()
+    }
+
     private fun unlockApp() {
+        tvStatus.text = "¡Desbloqueado!"
         handler.postDelayed({
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            if (!intent.getBooleanExtra(EXTRA_FROM_PHONE_UNLOCK, false)) {
+                startActivity(
+                    Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
             finish()
         }, 500)
     }

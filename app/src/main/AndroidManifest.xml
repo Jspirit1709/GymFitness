@@ -33,12 +33,9 @@
         android:supportsRtl="true">
 
         <activity
-            android:name=".unlock.UnlockActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:theme="@style/Theme.GymFitness">
+            android:name=".splash.SplashActivity"
+            android:theme="@style/Theme.GymFitness.Splash"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,9 +43,13 @@
         </activity>
 
         <activity
-            android:name=".splash.SplashActivity"
-            android:theme="@style/Theme.GymFitness.Splash"
-            android:exported="false" />
+            android:name=".unlock.UnlockActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.GymFitness" />
 
         <activity
             android:name=".menu.MainActivity"
@@ -139,6 +140,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.USER_PRESENT" />
             </intent-filter>
         </receiver>

@@ -24,7 +24,8 @@ class BootReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // Iniciar el servicio de primer plano multimedia
                 val serviceIntent = UnlockService.startIntent(context)
                 ContextCompat.startForegroundService(context, serviceIntent)
@@ -32,10 +33,9 @@ class BootReceiver : BroadcastReceiver() {
                 AlarmScheduler.schedule(context)
             }
             Intent.ACTION_USER_PRESENT -> {
-                // Usuario desbloqueó el dispositivo, lanzar activity de desbloqueo
-                val unlockIntent = UnlockActivity.intent(context)
-                unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                context.startActivity(unlockIntent)
+                if (!UnlockService.isRunning) {
+                    ContextCompat.startForegroundService(context, UnlockService.startIntent(context))
+                }
             }
         }
     }

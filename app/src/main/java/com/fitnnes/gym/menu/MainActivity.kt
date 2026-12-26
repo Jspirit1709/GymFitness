@@ -19,6 +19,7 @@ import com.fitnnes.gym.home.HomeFragment
 import com.fitnnes.gym.library.LibraryFragment
 import com.fitnnes.gym.settings.SettingsFragment
 import com.fitnnes.gym.stats.StatsFragment
+import com.fitnnes.gym.unlock.UnlockService
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
@@ -30,6 +31,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        if (!UnlockService.isRunning) {
+            runCatching {
+                ContextCompat.startForegroundService(this, UnlockService.startIntent(this))
+            }
+        }
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNav)
         bottomNav.setOnItemSelectedListener { item ->
