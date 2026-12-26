@@ -256,6 +256,30 @@ class UnlockActivity : AppCompatActivity() {
         return tilt < MAX_BODY_TILT_DEG
     }
 
+    private fun isPushupPosture(pose: Pose, side: Side): Boolean {
+        if (isBodyHorizontal(side)) return true
+        val ls = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER) ?: return false
+        val rs = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER) ?: return false
+        if (minOf(ls.inFrameLikelihood, rs.inFrameLikelihood) < MIN_LIKELIHOOD) return false
+        val shoulderWidth = abs(ls.position.x - rs.position.x)
+        if (shoulderWidth < 10f) return false
+
+        val wristsOk = side.wrist.position.y >= side.shoulder.position.y - shoulderWidth * 0.35f
+        if (!wristsOk) return false
+
+        val hipType = if (side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER) {
+            PoseLandmark.LEFT_HIP
+        } else {
+            PoseLandmark.RIGHT_HIP
+        }
+        val hip = pose.getPoseLandmark(hipType)
+        return if (hip != null && hip.inFrameLikelihood >= MIN_LIKELIHOOD) {
+            abs(hip.position.y - side.shoulder.position.y) <= shoulderWidth * 1.65f
+        } else {
+            true
+        }
+    }
+
     private fun handlePose(pose: Pose, w: Int, h: Int, mirrored: Boolean) {
         overlay.setPose(pose, w, h, mirrored, true, elbowAngle, PoseOverlayView.JointType.ELBOW, 0f, PoseOverlayView.ExerciseType.PUSHUP)
 
@@ -263,11 +287,11 @@ class UnlockActivity : AppCompatActivity() {
         if (side == null) {
             phase = "idle"
             smoothedAngle = null
-            tvHint.text = "Colócate de lado a la cámara"
+            tvHint.text = "Colócate de frente o de lado a la cámara"
             return
         }
 
-        val horizontal = isBodyHorizontal(side)
+        val horizontal = isPushupPosture(pose, side)
         if (!horizontal) {
             phase = "idle"
             smoothedAngle = null

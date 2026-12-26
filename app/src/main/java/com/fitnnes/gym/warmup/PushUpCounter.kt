@@ -65,7 +65,7 @@ class ExerciseCounter {
         bodyHorizontal: Boolean,
         nowMs: Long
     ): Boolean {
-        if (!bodyHorizontal && exercise != ExerciseType.JACK && exercise != ExerciseType.SQUAT) {
+        if (!bodyHorizontal && exercise == ExerciseType.PUSHUP) {
             lostPosition()
             return false
         }

@@ -308,16 +308,20 @@ class WarmupActivity : AppCompatActivity() {
         }
     }
 
-    private fun elbowAngle(side: Side): Float {
-        val ax = side.shoulder.position.x - side.elbow.position.x
-        val ay = side.shoulder.position.y - side.elbow.position.y
-        val bx = side.wrist.position.x - side.elbow.position.x
-        val by = side.wrist.position.y - side.elbow.position.y
+    private fun angle3Points(a: PoseLandmark, b: PoseLandmark, c: PoseLandmark): Float {
+        val ax = a.position.x - b.position.x
+        val ay = a.position.y - b.position.y
+        val bx = c.position.x - b.position.x
+        val by = c.position.y - b.position.y
         val dot = ax * bx + ay * by
         val mag = sqrt(ax * ax + ay * ay) * sqrt(bx * bx + by * by)
         if (mag < 1e-3f) return 180f
         val cos = (dot / mag).coerceIn(-1f, 1f)
         return Math.toDegrees(acos(cos).toDouble()).toFloat()
+    }
+
+    private fun elbowAngle(side: Side): Float {
+        return angle3Points(side.shoulder, side.elbow, side.wrist)
     }
 
     private fun isBodyHorizontal(side: Side): Boolean {
@@ -327,6 +331,82 @@ class WarmupActivity : AppCompatActivity() {
         if (dx + dy < 1f) return false
         val tilt = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble()))
         return tilt < MAX_BODY_TILT_DEG
+    }
+
+    /**
+     * Acepta flexiones tanto de lado (cuerpo horizontal) como de frente (torso acortado
+     * por perspectiva y muñecas a la altura o por debajo de los hombros).
+     */
+    private fun isPushupPosture(pose: Pose, side: Side): Boolean {
+        if (isBodyHorizontal(side)) return true
+        val ls = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER) ?: return false
+        val rs = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER) ?: return false
+        if (minOf(ls.inFrameLikelihood, rs.inFrameLikelihood) < MIN_LIKELIHOOD) return false
+        val shoulderWidth = abs(ls.position.x - rs.position.x)
+        if (shoulderWidth < 10f) return false
+
+        val wristsOk = side.wrist.position.y >= side.shoulder.position.y - shoulderWidth * 0.35f
+        if (!wristsOk) return false
+
+        val hipType = if (side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER) {
+            PoseLandmark.LEFT_HIP
+        } else {
+            PoseLandmark.RIGHT_HIP
+        }
+        val hip = pose.getPoseLandmark(hipType)
+        return if (hip != null && hip.inFrameLikelihood >= MIN_LIKELIHOOD) {
+            abs(hip.position.y - side.shoulder.position.y) <= shoulderWidth * 1.65f
+        } else {
+            true
+        }
+    }
+
+    private fun computeKneeAngle(pose: Pose, side: Side): Float {
+        val isLeft = side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER
+        val pairs = if (isLeft) {
+            listOf(
+                Triple(PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE),
+                Triple(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE)
+            )
+        } else {
+            listOf(
+                Triple(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE),
+                Triple(PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE)
+            )
+        }
+
+        for ((hId, kId, aId) in pairs) {
+            val hip = pose.getPoseLandmark(hId) ?: continue
+            val knee = pose.getPoseLandmark(kId) ?: continue
+            val ankle = pose.getPoseLandmark(aId) ?: continue
+            if (minOf(hip.inFrameLikelihood, knee.inFrameLikelihood, ankle.inFrameLikelihood) < MIN_LIKELIHOOD) {
+                continue
+            }
+            val realAngle = angle3Points(hip, knee, ankle)
+            // En vista frontal las rodillas apuntan hacia la cámara y el ángulo 2D se ve más abierto;
+            // combinamos con la caída vertical de la cadera respecto a la pantorrilla.
+            val shinLen = abs(ankle.position.y - knee.position.y)
+            return if (shinLen > 10f) {
+                val ratio = ((knee.position.y - hip.position.y) / shinLen).coerceIn(0f, 1.3f)
+                val frontAngle = 80f + (ratio / 1.1f) * 95f
+                minOf(realAngle, frontAngle)
+            } else {
+                realAngle
+            }
+        }
+        return 180f
+    }
+
+    private fun computeTorsoAngle(pose: Pose, side: Side): Float {
+        val isLeft = side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER
+        val hip = pose.getPoseLandmark(if (isLeft) PoseLandmark.LEFT_HIP else PoseLandmark.RIGHT_HIP)
+        val knee = pose.getPoseLandmark(if (isLeft) PoseLandmark.LEFT_KNEE else PoseLandmark.RIGHT_KNEE)
+        if (hip != null && knee != null &&
+            minOf(hip.inFrameLikelihood, knee.inFrameLikelihood) >= MIN_LIKELIHOOD
+        ) {
+            return angle3Points(side.shoulder, hip, knee)
+        }
+        return if (isBodyHorizontal(side)) 0f else 90f
     }
 
     private fun handlePose(pose: Pose, w: Int, h: Int, mirrored: Boolean) {
@@ -341,27 +421,10 @@ class WarmupActivity : AppCompatActivity() {
         }
 
         val elbowAngle = elbowAngle(side)
-        val kneeAngle = if (side.ref != null) {
-            // Calcular ángulo de rodilla si hay referencia
-            val hip = side.ref
-            val ankleType = if (side.shoulder.landmarkType == PoseLandmark.LEFT_SHOULDER) {
-                PoseLandmark.LEFT_ANKLE
-            } else {
-                PoseLandmark.RIGHT_ANKLE
-            }
-            val ankle = pose.getPoseLandmark(ankleType)
-            if (ankle != null) {
-                val dx = hip.position.x - ankle.position.x
-                val dy = hip.position.y - ankle.position.y
-                val dot = dx * 0f + dy * 1f
-                val mag = sqrt((dx * dx + dy * dy).toDouble())
-                if (mag < 1e-3) 180f else Math.toDegrees(acos((dot / mag).coerceIn(-1.0, 1.0))).toFloat()
-            } else 180f
-        } else 180f
-
-        val torsoAngle = isBodyHorizontal(side).let { if (it) 0f else 90f }
+        val kneeAngle = computeKneeAngle(pose, side)
+        val torsoAngle = computeTorsoAngle(pose, side)
         val spread = calculateSpread(pose)
-        val horizontal = isBodyHorizontal(side)
+        val horizontal = isPushupPosture(pose, side)
 
         // Determinar validez según ejercicio y dificultad
         val isValid = when (currentExercise) {
