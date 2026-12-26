@@ -37,10 +37,28 @@ class UnlockService : Service() {
         private const val CHANNEL_ID = "unlock_channel"
         private const val NOTIFICATION_ID = 1001
         private const val TRIGGER_DEBOUNCE_MS = 2500L
+        private const val ACTION_REASSERT_LOCK = "com.fitnnes.gym.ACTION_REASSERT_LOCK"
 
         @Volatile
         var isRunning = false
             private set
+
+        @Volatile
+        var isUnlockPending = false
+
+        fun clearUnlockPending() {
+            isUnlockPending = false
+        }
+
+        fun reassertUnlock(context: Context) {
+            if (!isUnlockPending) return
+            val intent = Intent(context, UnlockService::class.java).apply {
+                action = ACTION_REASSERT_LOCK
+            }
+            runCatching {
+                androidx.core.content.ContextCompat.startForegroundService(context, intent)
+            }
+        }
 
         fun startIntent(context: Context): Intent {
             return Intent(context, UnlockService::class.java)
@@ -84,7 +102,25 @@ class UnlockService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "UnlockService onStartCommand")
+        Log.d(TAG, "UnlockService onStartCommand: ${intent?.action}")
+        if (intent?.action == ACTION_REASSERT_LOCK && isUnlockPending) {
+            mainHandler.post {
+                if (isUnlockPending && !UnlockActivity.isActive) {
+                    val shown = unlockOverlay?.show() == true
+                    if (!shown) {
+                        val unlockIntent = UnlockActivity.intent(this).apply {
+                            putExtra(UnlockActivity.EXTRA_FROM_PHONE_UNLOCK, true)
+                            addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                        }
+                        runCatching { startActivity(unlockIntent) }
+                    }
+                }
+            }
+        }
         return START_STICKY
     }
 
@@ -111,6 +147,7 @@ class UnlockService : Service() {
         if (now - lastTriggerAtMs < TRIGGER_DEBOUNCE_MS) return
         if (UnlockActivity.isActive) return
         lastTriggerAtMs = now
+        isUnlockPending = true
 
         mainHandler.post {
             if (UnlockActivity.isActive) return@post

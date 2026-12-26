@@ -131,6 +131,27 @@ object AppPrefs {
         get() = prefs.getBoolean("warmup_front_camera", true)
         set(value) = prefs.edit().putBoolean("warmup_front_camera", value).apply()
 
+    // ---------- Desbloqueo con ejercicio por día ----------
+
+    /** Repeticiones requeridas al desbloquear el celular (predeterminado: 1). */
+    var unlockReps: Int
+        get() = prefs.getInt("unlock_reps", 1)
+        set(value) = prefs.edit().putInt("unlock_reps", value.coerceIn(1, 50)).apply()
+
+    /** Ejercicio de desbloqueo para un día (Calendar.SUNDAY..Calendar.SATURDAY). Predeterminado: PUSHUP. */
+    fun getUnlockExerciseForDay(dayOfWeek: Int): String {
+        return prefs.getString("unlock_ex_day_$dayOfWeek", "PUSHUP") ?: "PUSHUP"
+    }
+
+    fun setUnlockExerciseForDay(dayOfWeek: Int, exerciseName: String) {
+        prefs.edit().putString("unlock_ex_day_$dayOfWeek", exerciseName).apply()
+    }
+
+    fun getTodayUnlockExerciseName(): String {
+        val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        return getUnlockExerciseForDay(day)
+    }
+
     /**
      * Marca la alarma del día como cumplida y actualiza la racha:
      * si ayer también se cumplió, la racha sube; si no, vuelve a 1.

@@ -14,16 +14,29 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.TextView
 import com.fitnnes.gym.R
+import com.fitnnes.gym.data.AppPrefs
 
 /**
  * Ventana superpuesta (TYPE_APPLICATION_OVERLAY) que aparece automáticamente al desbloquear
- * el teléfono. Muestra "Desbloquear" y al pulsar pasa a UnlockActivity (cámara + flexiones).
+ * el teléfono. No se puede cerrar con ningún botón hasta pulsar "Desbloquear" y completar
+ * el ejercicio en UnlockActivity.
  */
 class UnlockOverlay(private val ctx: Context) {
 
     companion object {
         private const val TAG = "UnlockOverlay"
+
+        fun exerciseLabel(name: String, reps: Int): String {
+            return when (name) {
+                "SQUAT" -> if (reps == 1) "sentadilla" else "sentadillas"
+                "SITUP" -> if (reps == 1) "abdominal" else "abdominales"
+                "LUNGE" -> if (reps == 1) "zancada" else "zancadas"
+                "JACK" -> if (reps == 1) "jumping jack" else "jumping jacks"
+                else -> if (reps == 1) "flexión" else "flexiones"
+            }
+        }
     }
 
     private val wm = ctx.getSystemService(WindowManager::class.java)
@@ -37,8 +50,21 @@ class UnlockOverlay(private val ctx: Context) {
         if (view != null) return true
         if (!Settings.canDrawOverlays(ctx)) return false
 
+        UnlockService.isUnlockPending = true
+
         val themed = ContextThemeWrapper(ctx, R.style.Theme_GymFitness)
         val v = LayoutInflater.from(themed).inflate(R.layout.overlay_unlock, null)
+
+        val reps = AppPrefs.unlockReps
+        val exName = AppPrefs.getTodayUnlockExerciseName()
+        val label = exerciseLabel(exName, reps)
+        v.findViewById<TextView>(R.id.tvOverlayUnlockDesc)?.text =
+            "Haz $reps $label frente a la cámara para continuar"
+
+        // Bloquear cualquier tecla (Atrás, Menú, etc.) para que no se cierre la superposición.
+        v.isFocusableInTouchMode = true
+        v.requestFocus()
+        v.setOnKeyListener { _, _, _ -> true }
 
         v.findViewById<Button>(R.id.btnUnlockStart).setOnClickListener {
             dismiss()
