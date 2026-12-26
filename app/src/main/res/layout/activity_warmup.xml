@@ -120,7 +120,7 @@
                 <TextView
                     android:id="@+id/btnPlank"
                     android:layout_width="wrap_content"
-                    android:height="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:background="#121a15"
                     android:paddingStart="14dp"
