@@ -9,6 +9,10 @@
         android:icon="@drawable/ic_star"
         android:title="@string/nav_workouts" />
     <item
+        android:id="@+id/nav_week"
+        android:icon="@drawable/ic_dumbbell"
+        android:title="Semana" />
+    <item
         android:id="@+id/nav_stats"
         android:icon="@drawable/ic_chart"
         android:title="@string/nav_stats" />

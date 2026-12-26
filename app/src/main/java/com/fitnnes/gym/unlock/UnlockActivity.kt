@@ -11,6 +11,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -34,7 +36,6 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.acos
@@ -50,7 +51,7 @@ class UnlockActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "UnlockActivity"
-        private const val MIN_LIKELIHOOD = 0.5f
+        private const val MIN_LIKELIHOOD = 0.6f
         private const val MAX_BODY_TILT_DEG = 40.0
         const val EXTRA_FROM_PHONE_UNLOCK = "com.fitnnes.gym.FROM_PHONE_UNLOCK"
 
@@ -75,7 +76,19 @@ class UnlockActivity : AppCompatActivity() {
 
     private var currentExercise = ExerciseCounter.ExerciseType.PUSHUP
     private var targetReps = 1
+    private var exerciseName = "PUSHUP"
     private var unlocked = false
+    private var windowKey = ""
+
+    private val skip = Runnable {
+        AppPrefs.unlockSkipKey = windowKey
+        finish()
+    }
+    private val windowCheck = object : Runnable {
+        override fun run() {
+            if (UnlockSchedule.current() == null) finish() else handler.postDelayed(this, 1000L)
+        }
+    }
 
     private val cameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -119,10 +132,26 @@ class UnlockActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tvUnlockStatus)
         tvHint = findViewById(R.id.tvUnlockHint)
 
-        loadDailyExercise()
+        val window = UnlockSchedule.current()
+        if (window == null) {
+            finish()
+            return
+        }
+        windowKey = window.key
+        loadDailyExercise(window.day)
+        handler.post(windowCheck)
 
-        val options = PoseDetectorOptions.Builder()
-            .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
+        // Salida de emergencia: mantener 20 segundos (por si falla la cámara).
+        findViewById<View>(R.id.btnUnlockEmergency).setOnTouchListener { _, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> handler.postDelayed(skip, 20_000L)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(skip)
+            }
+            true
+        }
+
+        val options = com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions.STREAM_MODE)
             .build()
         detector = PoseDetection.getClient(options)
 
@@ -135,8 +164,9 @@ class UnlockActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadDailyExercise() {
-        val exName = AppPrefs.getTodayUnlockExerciseName()
+    private fun loadDailyExercise(day: Int) {
+        val exName = AppPrefs.getUnlockExerciseForDay(day)
+        exerciseName = exName
         currentExercise = when (exName) {
             "SQUAT" -> ExerciseCounter.ExerciseType.SQUAT
             "SITUP" -> ExerciseCounter.ExerciseType.SITUP
@@ -144,9 +174,8 @@ class UnlockActivity : AppCompatActivity() {
             "JACK" -> ExerciseCounter.ExerciseType.JACK
             else -> ExerciseCounter.ExerciseType.PUSHUP
         }
-        targetReps = AppPrefs.unlockReps
-        useFront = AppPrefs.warmupFrontCamera
-        val label = UnlockOverlay.exerciseLabel(exName, targetReps)
+        targetReps = AppPrefs.getUnlockReps(day)
+        val label = UnlockSchedule.exerciseLabel(exName, targetReps)
         tvStatus.text = "Haz $targetReps $label para desbloquear"
         tvHint.text = when (currentExercise) {
             ExerciseCounter.ExerciseType.PUSHUP -> "Colócate de frente o de lado a la cámara"
@@ -175,20 +204,6 @@ class UnlockActivity : AppCompatActivity() {
     override fun onPause() {
         isActive = false
         super.onPause()
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (!unlocked) {
-            UnlockService.reassertUnlock(this)
-        }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (!unlocked && !isChangingConfigurations) {
-            UnlockService.reassertUnlock(this)
-        }
     }
 
     private fun startCamera() {
@@ -264,6 +279,8 @@ class UnlockActivity : AppCompatActivity() {
         val e = pose.getPoseLandmark(el) ?: return null
         val w = pose.getPoseLandmark(wr) ?: return null
         if (minOf(s.inFrameLikelihood, e.inFrameLikelihood, w.inFrameLikelihood) < MIN_LIKELIHOOD) return null
+        // Descarta "brazos" diminutos detectados sobre la cara o el fondo.
+        if (kotlin.math.hypot(s.position.x - e.position.x, s.position.y - e.position.y) < 40f) return null
         val ref = listOf(hip, ankle, knee)
             .mapNotNull { pose.getPoseLandmark(it) }
             .firstOrNull { it.inFrameLikelihood >= MIN_LIKELIHOOD }
@@ -289,15 +306,16 @@ class UnlockActivity : AppCompatActivity() {
     }
 
     private fun angle3Points(a: PoseLandmark, b: PoseLandmark, c: PoseLandmark): Float {
-        val ax = a.position.x - b.position.x
-        val ay = a.position.y - b.position.y
-        val bx = c.position.x - b.position.x
-        val by = c.position.y - b.position.y
-        val dot = ax * bx + ay * by
-        val mag = sqrt(ax * ax + ay * ay) * sqrt(bx * bx + by * by)
+        // En 3D: el ángulo casi no cambia si te ve de frente, de lado o en diagonal.
+        val p = a.position3D
+        val q = b.position3D
+        val r = c.position3D
+        val ax = p.x - q.x; val ay = p.y - q.y; val az = p.z - q.z
+        val bx = r.x - q.x; val by = r.y - q.y; val bz = r.z - q.z
+        val mag = kotlin.math.sqrt(ax * ax + ay * ay + az * az) * kotlin.math.sqrt(bx * bx + by * by + bz * bz)
         if (mag < 1e-3f) return 180f
-        val cos = (dot / mag).coerceIn(-1f, 1f)
-        return Math.toDegrees(acos(cos).toDouble()).toFloat()
+        val cos = ((ax * bx + ay * by + az * bz) / mag).coerceIn(-1f, 1f)
+        return Math.toDegrees(kotlin.math.acos(cos).toDouble()).toFloat()
     }
 
     private fun elbowAngle(side: Side): Float {
@@ -360,7 +378,7 @@ class UnlockActivity : AppCompatActivity() {
             }
             val realAngle = angle3Points(hip, knee, ankle)
             val shinLen = abs(ankle.position.y - knee.position.y)
-            return if (shinLen > 10f) {
+            return if (shinLen > 10f && realAngle > 180f) {
                 val ratio = ((knee.position.y - hip.position.y) / shinLen).coerceIn(0f, 1.3f)
                 val frontAngle = 80f + (ratio / 1.1f) * 95f
                 minOf(realAngle, frontAngle)
@@ -399,10 +417,11 @@ class UnlockActivity : AppCompatActivity() {
         val side = pickSide(pose)
         if (side == null) {
             counter.lostPosition()
-            tvHint.text = "Colócate frente a la cámara"
-            overlay.setPose(pose, w, h, mirrored, false, 0f, PoseOverlayView.JointType.ELBOW, 0f, PoseOverlayView.ExerciseType.PUSHUP)
+            overlay.visibility = View.INVISIBLE
+            tvHint.text = "Con buena luz, que se vean hombros, codos y manos"
             return
         }
+        overlay.visibility = View.VISIBLE
 
         val elbowAngle = elbowAngle(side)
         val kneeAngle = computeKneeAngle(pose, side)
@@ -478,7 +497,7 @@ class UnlockActivity : AppCompatActivity() {
             if (remaining <= 0) {
                 unlockApp()
             } else {
-                val label = UnlockOverlay.exerciseLabel(AppPrefs.getTodayUnlockExerciseName(), remaining)
+                val label = UnlockSchedule.exerciseLabel(exerciseName, remaining)
                 tvStatus.text = "Faltan $remaining $label..."
             }
         }
@@ -487,7 +506,7 @@ class UnlockActivity : AppCompatActivity() {
     private fun unlockApp() {
         if (unlocked) return
         unlocked = true
-        UnlockService.clearUnlockPending()
+        AppPrefs.unlockDoneKey = windowKey
         tvStatus.text = "¡Desbloqueado!"
         handler.postDelayed({
             startActivity(

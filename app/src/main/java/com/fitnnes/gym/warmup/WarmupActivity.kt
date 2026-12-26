@@ -37,7 +37,6 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.acos
@@ -195,8 +194,8 @@ class WarmupActivity : AppCompatActivity() {
             true
         }
 
-        val options = PoseDetectorOptions.Builder()
-            .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
+        val options = com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions.Builder()
+            .setDetectorMode(com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions.STREAM_MODE)
             .build()
         detector = PoseDetection.getClient(options)
 
@@ -309,15 +308,16 @@ class WarmupActivity : AppCompatActivity() {
     }
 
     private fun angle3Points(a: PoseLandmark, b: PoseLandmark, c: PoseLandmark): Float {
-        val ax = a.position.x - b.position.x
-        val ay = a.position.y - b.position.y
-        val bx = c.position.x - b.position.x
-        val by = c.position.y - b.position.y
-        val dot = ax * bx + ay * by
-        val mag = sqrt(ax * ax + ay * ay) * sqrt(bx * bx + by * by)
+        // En 3D: el ángulo casi no cambia si te ve de frente, de lado o en diagonal.
+        val p = a.position3D
+        val q = b.position3D
+        val r = c.position3D
+        val ax = p.x - q.x; val ay = p.y - q.y; val az = p.z - q.z
+        val bx = r.x - q.x; val by = r.y - q.y; val bz = r.z - q.z
+        val mag = kotlin.math.sqrt(ax * ax + ay * ay + az * az) * kotlin.math.sqrt(bx * bx + by * by + bz * bz)
         if (mag < 1e-3f) return 180f
-        val cos = (dot / mag).coerceIn(-1f, 1f)
-        return Math.toDegrees(acos(cos).toDouble()).toFloat()
+        val cos = ((ax * bx + ay * by + az * bz) / mag).coerceIn(-1f, 1f)
+        return Math.toDegrees(kotlin.math.acos(cos).toDouble()).toFloat()
     }
 
     private fun elbowAngle(side: Side): Float {

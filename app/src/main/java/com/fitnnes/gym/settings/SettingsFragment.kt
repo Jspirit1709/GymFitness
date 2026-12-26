@@ -354,10 +354,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         val etWarmupReps = view.findViewById<EditText>(R.id.etWarmupReps)
         val switchWarmupAfterAlarm = view.findViewById<SwitchCompat>(R.id.switchWarmupAfterAlarm)
-        val etUnlockReps = view.findViewById<EditText>(R.id.etUnlockReps)
         val rowUnlockByDay = view.findViewById<View>(R.id.rowUnlockByDay)
         etWarmupReps.setText(AppPrefs.warmupReps.toString())
-        etUnlockReps.setText(AppPrefs.unlockReps.toString())
         switchWarmupAfterAlarm.isChecked = AppPrefs.warmupAfterAlarm
         switchWarmupAfterAlarm.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.warmupAfterAlarm = isChecked
@@ -366,7 +364,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         btnSave.setOnClickListener {
             etWarmupReps.text.toString().toIntOrNull()?.let { AppPrefs.warmupReps = it }
-            etUnlockReps.text.toString().toIntOrNull()?.let { AppPrefs.unlockReps = it }
             val kcal = etCaloriesPerMinute.text.toString().toFloatOrNull()
             if (kcal == null || kcal <= 0f) {
                 etCaloriesPerMinute.error = getString(R.string.invalid_number)
@@ -533,48 +530,81 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
     }
 
-    private fun showUnlockByDayDialog() {
-        val days = listOf(
-            java.util.Calendar.MONDAY to "Lunes",
-            java.util.Calendar.TUESDAY to "Martes",
-            java.util.Calendar.WEDNESDAY to "Miércoles",
-            java.util.Calendar.THURSDAY to "Jueves",
-            java.util.Calendar.FRIDAY to "Viernes",
-            java.util.Calendar.SATURDAY to "Sábado",
-            java.util.Calendar.SUNDAY to "Domingo"
-        )
-        val exercises = listOf(
-            "PUSHUP" to "Flexiones",
-            "SQUAT" to "Sentadillas",
-            "SITUP" to "Abdominales",
-            "LUNGE" to "Zancadas",
-            "JACK" to "Jumping Jacks"
-        )
-        val dayLabels = days.map { (calDay, name) ->
-            val current = AppPrefs.getUnlockExerciseForDay(calDay)
-            val exLabel = exercises.firstOrNull { it.first == current }?.second ?: "Flexiones"
-            "$name: $exLabel"
-        }.toTypedArray()
+    private val unlockDays = listOf(
+        2 to "Lunes", 3 to "Martes", 4 to "Miércoles", 5 to "Jueves",
+        6 to "Viernes", 7 to "Sábado", 1 to "Domingo"
+    )
+    private val unlockExercises = listOf(
+        "PUSHUP" to "Flexiones", "SQUAT" to "Sentadillas", "SITUP" to "Abdominales",
+        "LUNGE" to "Zancadas", "JACK" to "Jumping Jacks"
+    )
 
-        androidx.appcompat.app.AlertDialog.Builder(requireContext())
-            .setTitle("Ejercicio de desbloqueo por día")
-            .setItems(dayLabels) { _, idx ->
-                val (calDay, dayName) = days[idx]
-                val exNames = exercises.map { it.second }.toTypedArray()
-                val currentEx = AppPrefs.getUnlockExerciseForDay(calDay)
-                val checked = exercises.indexOfFirst { it.first == currentEx }.coerceAtLeast(0)
-                androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                    .setTitle(dayName)
-                    .setSingleChoiceItems(exNames, checked) { dialog, which ->
-                        AppPrefs.setUnlockExerciseForDay(calDay, exercises[which].first)
-                        dialog.dismiss()
-                        showUnlockByDayDialog()
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+    private fun showUnlockByDayDialog() {
+        requestCameraIfNeeded()
+        if (!hasOverlay(requireContext())) {
+            Toast.makeText(requireContext(), "Activa \"Mostrar sobre otras apps\" para que se abra sola", Toast.LENGTH_LONG).show()
+            openOverlaySettings()
+            return
+        }
+        val labels = unlockDays.map { (d, name) ->
+            if (!AppPrefs.isUnlockDayEnabled(d)) "$name: desactivado" else {
+                val ex = com.fitnnes.gym.unlock.UnlockSchedule.exerciseLabel(AppPrefs.getUnlockExerciseForDay(d), AppPrefs.getUnlockReps(d))
+                "$name: ${clock(AppPrefs.getUnlockStart(d))}-${clock(AppPrefs.getUnlockEnd(d))}, ${AppPrefs.getUnlockReps(d)} $ex"
             }
+        }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle("Horario por día")
+            .setItems(labels) { _, i -> showUnlockDay(unlockDays[i].first, unlockDays[i].second) }
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    private fun clock(m: Int) = com.fitnnes.gym.unlock.UnlockSchedule.time(m)
+
+    private fun showUnlockDay(d: Int, name: String) {
+        val on = AppPrefs.isUnlockDayEnabled(d)
+        val items = arrayOf(
+            if (on) "Desactivar este día" else "Activar este día",
+            "Empieza: ${clock(AppPrefs.getUnlockStart(d))}",
+            "Termina: ${clock(AppPrefs.getUnlockEnd(d))}",
+            "Ejercicio: " + unlockExercises.first { it.first == AppPrefs.getUnlockExerciseForDay(d) }.second,
+            "Repeticiones: ${AppPrefs.getUnlockReps(d)}",
+            "Copiar a todos los días"
+        )
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(name)
+            .setItems(items) { _, i ->
+                val again = { showUnlockDay(d, name) }
+                when (i) {
+                    0 -> { AppPrefs.setUnlockDayEnabled(d, !on); again() }
+                    1 -> pickTime(AppPrefs.getUnlockStart(d)) { AppPrefs.setUnlockStart(d, it); again() }
+                    2 -> pickTime(AppPrefs.getUnlockEnd(d)) { AppPrefs.setUnlockEnd(d, it); again() }
+                    3 -> androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setItems(unlockExercises.map { it.second }.toTypedArray()) { _, w ->
+                            AppPrefs.setUnlockExerciseForDay(d, unlockExercises[w].first); again()
+                        }.show()
+                    4 -> androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setItems((1..50).map { it.toString() }.toTypedArray()) { _, w ->
+                            AppPrefs.setUnlockReps(d, w + 1); again()
+                        }.show()
+                    else -> {
+                        unlockDays.forEach { (o, _) ->
+                            AppPrefs.setUnlockDayEnabled(o, on)
+                            AppPrefs.setUnlockStart(o, AppPrefs.getUnlockStart(d))
+                            AppPrefs.setUnlockEnd(o, AppPrefs.getUnlockEnd(d))
+                            AppPrefs.setUnlockExerciseForDay(o, AppPrefs.getUnlockExerciseForDay(d))
+                            AppPrefs.setUnlockReps(o, AppPrefs.getUnlockReps(d))
+                        }
+                        showUnlockByDayDialog()
+                    }
+                }
+            }
+            .setPositiveButton("Volver") { _, _ -> showUnlockByDayDialog() }
+            .show()
+    }
+
+    private fun pickTime(current: Int, onPick: (Int) -> Unit) {
+        android.app.TimePickerDialog(requireContext(), { _, h, m -> onPick(h * 60 + m) }, current / 60, current % 60, true).show()
     }
 
     private fun isDeviceAdminActive(ctx: Context): Boolean {

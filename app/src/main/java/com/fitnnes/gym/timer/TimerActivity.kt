@@ -656,7 +656,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     }
 
     private fun refreshDayTimer() {
-        tvDayTimer.text = formatDay(AppPrefs.todayActiveSeconds)
+        tvDayTimer.text = formatDay(AppPrefs.dayClockSeconds())
     }
 
     private fun goToMenu() {

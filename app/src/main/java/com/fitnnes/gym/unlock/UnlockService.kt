@@ -11,6 +11,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.os.PowerManager
+import com.fitnnes.gym.GymFitnessApp
+import com.fitnnes.gym.alarm.AlarmActivity
+import com.fitnnes.gym.data.AppPrefs
+import com.fitnnes.gym.splash.SplashActivity
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -36,29 +42,11 @@ class UnlockService : Service() {
         private const val TAG = "UnlockService"
         private const val CHANNEL_ID = "unlock_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val TRIGGER_DEBOUNCE_MS = 2500L
-        private const val ACTION_REASSERT_LOCK = "com.fitnnes.gym.ACTION_REASSERT_LOCK"
+        private const val RELAUNCH_MS = 1500L
 
         @Volatile
         var isRunning = false
             private set
-
-        @Volatile
-        var isUnlockPending = false
-
-        fun clearUnlockPending() {
-            isUnlockPending = false
-        }
-
-        fun reassertUnlock(context: Context) {
-            if (!isUnlockPending) return
-            val intent = Intent(context, UnlockService::class.java).apply {
-                action = ACTION_REASSERT_LOCK
-            }
-            runCatching {
-                androidx.core.content.ContextCompat.startForegroundService(context, intent)
-            }
-        }
 
         fun startIntent(context: Context): Intent {
             return Intent(context, UnlockService::class.java)
@@ -67,25 +55,18 @@ class UnlockService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaSession: MediaSessionCompat? = null
-    private var unlockOverlay: UnlockOverlay? = null
     private var receiverRegistered = false
     private var lastTriggerAtMs = 0L
 
     private val screenUnlockReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> {
-                    Log.d(TAG, "ACTION_USER_PRESENT recibido")
-                    triggerUnlockPrompt()
-                }
-                Intent.ACTION_SCREEN_ON -> {
-                    val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-                    if (km != null && !km.isKeyguardLocked) {
-                        Log.d(TAG, "ACTION_SCREEN_ON sin bloqueo de pantalla")
-                        triggerUnlockPrompt()
-                    }
-                }
-            }
+        override fun onReceive(context: Context, intent: Intent) = enforce()
+    }
+
+    /** Revisa cada segundo si hay franja activa. */
+    private val watchdog = object : Runnable {
+        override fun run() {
+            enforce()
+            mainHandler.postDelayed(this, 1000L)
         }
     }
 
@@ -94,35 +75,14 @@ class UnlockService : Service() {
         isRunning = true
         Log.d(TAG, "UnlockService onCreate")
 
-        unlockOverlay = UnlockOverlay(this)
         createNotificationChannel()
         initMediaSession()
         startForegroundWithType()
         registerUnlockReceiver()
+        mainHandler.post(watchdog)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "UnlockService onStartCommand: ${intent?.action}")
-        if (intent?.action == ACTION_REASSERT_LOCK && isUnlockPending) {
-            mainHandler.post {
-                if (isUnlockPending && !UnlockActivity.isActive) {
-                    val shown = unlockOverlay?.show() == true
-                    if (!shown) {
-                        val unlockIntent = UnlockActivity.intent(this).apply {
-                            putExtra(UnlockActivity.EXTRA_FROM_PHONE_UNLOCK, true)
-                            addFlags(
-                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            )
-                        }
-                        runCatching { startActivity(unlockIntent) }
-                    }
-                }
-            }
-        }
-        return START_STICKY
-    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -133,7 +93,7 @@ class UnlockService : Service() {
             runCatching { unregisterReceiver(screenUnlockReceiver) }
             receiverRegistered = false
         }
-        unlockOverlay?.dismiss()
+        mainHandler.removeCallbacks(watchdog)
         mediaSession?.apply {
             isActive = false
             release()
@@ -142,30 +102,33 @@ class UnlockService : Service() {
         super.onDestroy()
     }
 
-    private fun triggerUnlockPrompt() {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastTriggerAtMs < TRIGGER_DEBOUNCE_MS) return
-        if (UnlockActivity.isActive) return
-        lastTriggerAtMs = now
-        isUnlockPending = true
+    private fun enforce() {
+        val window = UnlockSchedule.current() ?: return
+        if (window.key == AppPrefs.unlockSkipKey) return
+        // Pantalla apagada, bloqueada o en llamada: no molestar.
+        if (!getSystemService(PowerManager::class.java).isInteractive) return
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        if (getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) return
 
-        mainHandler.post {
-            if (UnlockActivity.isActive) return@post
-            val shown = unlockOverlay?.show() == true
-            if (!shown) {
-                // Fallback si no tiene permiso de superposición
-                val intent = UnlockActivity.intent(this).apply {
-                    putExtra(UnlockActivity.EXTRA_FROM_PHONE_UNLOCK, true)
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                }
-                runCatching { startActivity(intent) }
-                    .onFailure { Log.w(TAG, "No se pudo abrir UnlockActivity en segundo plano", it) }
-            }
+        val done = window.key == AppPrefs.unlockDoneKey
+        val last = GymFitnessApp.last?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+        if (GymFitnessApp.visible && (done || last is UnlockActivity || last is AlarmActivity)) return
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTriggerAtMs < RELAUNCH_MS) return
+        lastTriggerAtMs = now
+
+        val intent = when {
+            !done -> UnlockActivity.intent(this)
+            last != null && last !is UnlockActivity && last !is SplashActivity -> Intent(this, last.javaClass)
+            else -> Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORKOUTS, true)
         }
+        intent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
+        runCatching { startActivity(intent) }.onFailure { Log.w(TAG, "No se pudo abrir la app", it) }
     }
 
     private fun registerUnlockReceiver() {
@@ -187,7 +150,7 @@ class UnlockService : Service() {
             setMetadata(
                 MediaMetadataCompat.Builder()
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "GymFitness")
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Desbloqueo con flexiones activo")
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Horario de entrenamiento activo")
                     .build()
             )
             setPlaybackState(
@@ -196,11 +159,6 @@ class UnlockService : Service() {
                     .setState(PlaybackStateCompat.STATE_PLAYING, 0L, 1.0f)
                     .build()
             )
-            setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() {
-                    triggerUnlockPrompt()
-                }
-            })
             isActive = true
         }
         mediaSession = session
@@ -248,7 +206,7 @@ class UnlockService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("GymFitness")
-            .setContentText("Desbloqueo con flexiones activo")
+            .setContentText("Horario de entrenamiento activo")
             .setSmallIcon(R.drawable.ic_dumbbell)
             .setContentIntent(openAppIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

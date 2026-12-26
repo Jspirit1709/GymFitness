@@ -118,6 +118,10 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver
+            android:name=".week.WeekReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".alarm.AlarmReceiver"
             android:exported="false" />
 

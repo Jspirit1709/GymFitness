@@ -133,10 +133,33 @@ object AppPrefs {
 
     // ---------- Desbloqueo con ejercicio por día ----------
 
-    /** Repeticiones requeridas al desbloquear el celular (predeterminado: 1). */
-    var unlockReps: Int
-        get() = prefs.getInt("unlock_reps", 1)
-        set(value) = prefs.edit().putInt("unlock_reps", value.coerceIn(1, 50)).apply()
+    fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 1)
+    fun setUnlockReps(day: Int, v: Int) = prefs.edit().putInt("unlock_reps_$day", v.coerceIn(1, 50)).apply()
+    fun isUnlockDayEnabled(day: Int) = prefs.getBoolean("unlock_on_$day", false)
+    fun setUnlockDayEnabled(day: Int, v: Boolean) = prefs.edit().putBoolean("unlock_on_$day", v).apply()
+    /** Horas en minutos desde medianoche (predeterminado 17:00 a 20:00). */
+    fun getUnlockStart(day: Int) = prefs.getInt("unlock_start_$day", 17 * 60)
+    fun setUnlockStart(day: Int, v: Int) = prefs.edit().putInt("unlock_start_$day", v).apply()
+    fun getUnlockEnd(day: Int) = prefs.getInt("unlock_end_$day", 20 * 60)
+    fun setUnlockEnd(day: Int, v: Int) = prefs.edit().putInt("unlock_end_$day", v).apply()
+
+    fun getWeekIds(day: Int): List<String> =
+        (prefs.getString("week_ids_$day", "") ?: "").split(",").filter { it.isNotBlank() }
+    fun setWeekIds(day: Int, ids: List<String>) = prefs.edit().putString("week_ids_$day", ids.joinToString(",")).apply()
+    fun getWeekTime(day: Int) = prefs.getInt("week_time_$day", 17 * 60)
+    fun setWeekTime(day: Int, v: Int) = prefs.edit().putInt("week_time_$day", v).apply()
+    fun isWeekNotifyOn(day: Int) = prefs.getBoolean("week_on_$day", true)
+    fun setWeekNotifyOn(day: Int, v: Boolean) = prefs.edit().putBoolean("week_on_$day", v).apply()
+
+    /** Fecha de la última franja en la que ya se cumplió el ejercicio. */
+    var unlockDoneKey: String
+        get() = prefs.getString("unlock_done_key", "") ?: ""
+        set(value) = prefs.edit().putString("unlock_done_key", value).apply()
+
+    /** Fecha de la franja saltada con la salida de emergencia. */
+    var unlockSkipKey: String
+        get() = prefs.getString("unlock_skip_key", "") ?: ""
+        set(value) = prefs.edit().putString("unlock_skip_key", value).apply()
 
     /** Ejercicio de desbloqueo para un día (Calendar.SUNDAY..Calendar.SATURDAY). Predeterminado: PUSHUP. */
     fun getUnlockExerciseForDay(dayOfWeek: Int): String {
@@ -145,11 +168,6 @@ object AppPrefs {
 
     fun setUnlockExerciseForDay(dayOfWeek: Int, exerciseName: String) {
         prefs.edit().putString("unlock_ex_day_$dayOfWeek", exerciseName).apply()
-    }
-
-    fun getTodayUnlockExerciseName(): String {
-        val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
-        return getUnlockExerciseForDay(day)
     }
 
     /**
@@ -193,6 +211,20 @@ object AppPrefs {
     val todayActiveSeconds: Int
         get() = activeMap()[dayKey(0)] ?: 0
 
+    /**
+     * Reloj del día, independiente del temporizador: arranca la primera vez que se muestra
+     * y sigue corriendo aunque pauses, detengas, cambies de ejercicio o cierres la app.
+     */
+    fun dayClockSeconds(): Int {
+        val now = System.currentTimeMillis()
+        var start = prefs.getLong("day_clock_start", 0L)
+        if (prefs.getString("day_clock_key", "") != dayKey(0) || start <= 0L || start > now) {
+            start = now
+            prefs.edit().putString("day_clock_key", dayKey(0)).putLong("day_clock_start", start).apply()
+        }
+        return ((now - start) / 1000L).toInt()
+    }
+
     /** Segundos acumulados en el día "yyyy-MM-dd". */
     fun activeSecondsOf(dayKey: String): Int = activeMap()[dayKey] ?: 0
 
@@ -227,6 +259,7 @@ object AppPrefs {
     fun resetTodayActiveSeconds() {
         val map = activeMap()
         map.remove(dayKey(0))
+        prefs.edit().remove("day_clock_start").apply()
         saveActive()
     }
 

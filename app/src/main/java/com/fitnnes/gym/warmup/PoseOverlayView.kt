@@ -184,7 +184,7 @@ class PoseOverlayView @JvmOverloads constructor(
         for ((a, b) in connections) {
             val la = p.getPoseLandmark(a) ?: continue
             val lb = p.getPoseLandmark(b) ?: continue
-            if (la.inFrameLikelihood < MIN_LIKELIHOOD || lb.inFrameLikelihood < MIN_LIKELIHOOD) continue
+            if (!visible(la) || !visible(lb)) continue
             canvas.drawLine(
                 mapX(la.position.x), mapY(la.position.y),
                 mapX(lb.position.x), mapY(lb.position.y),
@@ -195,7 +195,7 @@ class PoseOverlayView @JvmOverloads constructor(
         // Dibujar todos los puntos del esqueleto
         for (lm in allLandmarks) {
             val l = p.getPoseLandmark(lm) ?: continue
-            if (l.inFrameLikelihood < MIN_LIKELIHOOD) continue
+            if (!visible(l)) continue
             val cx = mapX(l.position.x)
             val cy = mapY(l.position.y)
             canvas.drawCircle(cx, cy, 4f * density, dotFill)
@@ -242,7 +242,11 @@ class PoseOverlayView @JvmOverloads constructor(
                       depthBarFill)
     }
 
+    /** Solo dibuja puntos fiables y que estén dentro de la imagen. */
+    private fun visible(l: PoseLandmark) = l.inFrameLikelihood >= MIN_LIKELIHOOD &&
+        l.position.x >= 0f && l.position.x <= imageW && l.position.y >= 0f && l.position.y <= imageH
+
     companion object {
-        private const val MIN_LIKELIHOOD = 0.5f
+        private const val MIN_LIKELIHOOD = 0.6f
     }
 }

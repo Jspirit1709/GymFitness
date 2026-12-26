@@ -25,6 +25,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        const val EXTRA_OPEN_WEEK = "com.fitnnes.gym.OPEN_WEEK"
         const val EXTRA_OPEN_WORKOUTS = "com.fitnnes.gym.OPEN_WORKOUTS"
     }
 
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity() {
             val fragment: Fragment = when (item.itemId) {
                 R.id.nav_home -> HomeFragment()
                 R.id.nav_workouts -> LibraryFragment()
+                R.id.nav_week -> com.fitnnes.gym.week.WeekFragment()
                 R.id.nav_stats -> StatsFragment()
                 R.id.nav_settings -> SettingsFragment()
                 else -> HomeFragment()
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             if (intent.getBooleanExtra(EXTRA_OPEN_WORKOUTS, false)) {
                 openWorkoutsFromSchedule(bottomNav)
+            } else if (intent.getBooleanExtra(EXTRA_OPEN_WEEK, false)) {
+                bottomNav.selectedItemId = R.id.nav_week
             } else {
                 bottomNav.selectedItemId = R.id.nav_home
             }
@@ -63,6 +67,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_WEEK, false)) goToTab(R.id.nav_week)
         if (intent.getBooleanExtra(EXTRA_OPEN_WORKOUTS, false)) {
             openWorkoutsFromSchedule(findViewById(R.id.bottomNav))
         }
