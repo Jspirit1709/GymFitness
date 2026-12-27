@@ -337,6 +337,8 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         }
         rootLayout.setBackgroundColor(ContextCompat.getColor(this, bgColor))
 
+        // El reloj del día arranca solo con un ejercicio corriendo; luego no se detiene.
+        if (!state.isPaused) AppPrefs.dayClockSeconds(begin = true)
         btnPauseResume.setImageResource(if (state.isPaused) R.drawable.ic_play else R.drawable.ic_pause)
 
         if (state.nextExerciseName != null) {

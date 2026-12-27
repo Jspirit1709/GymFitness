@@ -556,7 +556,37 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setTitle("Horario por día")
             .setItems(labels) { _, i -> showUnlockDay(unlockDays[i].first, unlockDays[i].second) }
             .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton("Poner para todos") { _, _ -> setupAllDays() }
             .show()
+    }
+
+    /** Asistente: inicio, fin, ejercicio y cantidad para los 7 días. */
+    private fun setupAllDays() {
+        fun toast(t: String) = Toast.makeText(requireContext(), t, Toast.LENGTH_SHORT).show()
+        toast("Hora de INICIO")
+        pickTime(17 * 60) { start ->
+            toast("Hora de FIN")
+            pickTime(20 * 60) { end ->
+                androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Ejercicio para desbloquear")
+                    .setItems(unlockExercises.map { it.second }.toTypedArray()) { _, e ->
+                        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                            .setTitle("Cantidad")
+                            .setItems((1..100).map { it.toString() }.toTypedArray()) { _, n ->
+                                unlockDays.forEach { (d, _) ->
+                                    AppPrefs.setUnlockDayEnabled(d, true)
+                                    AppPrefs.setUnlockStart(d, start)
+                                    AppPrefs.setUnlockEnd(d, end)
+                                    AppPrefs.setUnlockExerciseForDay(d, unlockExercises[e].first)
+                                    AppPrefs.setUnlockReps(d, n + 1)
+                                }
+                                AppPrefs.unlockDoneKey = ""
+                                AppPrefs.unlockSkipKey = ""
+                                showUnlockByDayDialog()
+                            }.show()
+                    }.show()
+            }
+        }
     }
 
     private fun clock(m: Int) = com.fitnnes.gym.unlock.UnlockSchedule.time(m)
@@ -584,7 +614,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                             AppPrefs.setUnlockExerciseForDay(d, unlockExercises[w].first); again()
                         }.show()
                     4 -> androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                        .setItems((1..50).map { it.toString() }.toTypedArray()) { _, w ->
+                        .setItems((1..100).map { it.toString() }.toTypedArray()) { _, w ->
                             AppPrefs.setUnlockReps(d, w + 1); again()
                         }.show()
                     else -> {

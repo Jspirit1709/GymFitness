@@ -134,7 +134,7 @@ object AppPrefs {
     // ---------- Desbloqueo con ejercicio por día ----------
 
     fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 1)
-    fun setUnlockReps(day: Int, v: Int) = prefs.edit().putInt("unlock_reps_$day", v.coerceIn(1, 50)).apply()
+    fun setUnlockReps(day: Int, v: Int) = prefs.edit().putInt("unlock_reps_$day", v.coerceIn(1, 100)).apply()
     fun isUnlockDayEnabled(day: Int) = prefs.getBoolean("unlock_on_$day", false)
     fun setUnlockDayEnabled(day: Int, v: Boolean) = prefs.edit().putBoolean("unlock_on_$day", v).apply()
     /** Horas en minutos desde medianoche (predeterminado 17:00 a 20:00). */
@@ -215,10 +215,11 @@ object AppPrefs {
      * Reloj del día, independiente del temporizador: arranca la primera vez que se muestra
      * y sigue corriendo aunque pauses, detengas, cambies de ejercicio o cierres la app.
      */
-    fun dayClockSeconds(): Int {
+    fun dayClockSeconds(begin: Boolean = false): Int {
         val now = System.currentTimeMillis()
         var start = prefs.getLong("day_clock_start", 0L)
         if (prefs.getString("day_clock_key", "") != dayKey(0) || start <= 0L || start > now) {
+            if (!begin) return 0
             start = now
             prefs.edit().putString("day_clock_key", dayKey(0)).putLong("day_clock_start", start).apply()
         }

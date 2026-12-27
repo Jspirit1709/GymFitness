@@ -80,10 +80,8 @@ class UnlockActivity : AppCompatActivity() {
     private var unlocked = false
     private var windowKey = ""
 
-    private val skip = Runnable {
-        AppPrefs.unlockSkipKey = windowKey
-        finish()
-    }
+    // Mantener 15 s da la prueba por cumplida; el horario sigue activo.
+    private val skip = Runnable { unlockApp() }
     private val windowCheck = object : Runnable {
         override fun run() {
             if (UnlockSchedule.current() == null) finish() else handler.postDelayed(this, 1000L)
@@ -144,7 +142,7 @@ class UnlockActivity : AppCompatActivity() {
         // Salida de emergencia: mantener 20 segundos (por si falla la cámara).
         findViewById<View>(R.id.btnUnlockEmergency).setOnTouchListener { _, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> handler.postDelayed(skip, 20_000L)
+                MotionEvent.ACTION_DOWN -> handler.postDelayed(skip, 15_000L)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(skip)
             }
             true

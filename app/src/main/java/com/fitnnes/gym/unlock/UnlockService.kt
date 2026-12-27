@@ -21,7 +21,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -42,7 +41,6 @@ class UnlockService : Service() {
         private const val TAG = "UnlockService"
         private const val CHANNEL_ID = "unlock_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val RELAUNCH_MS = 1500L
 
         @Volatile
         var isRunning = false
@@ -56,7 +54,6 @@ class UnlockService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaSession: MediaSessionCompat? = null
     private var receiverRegistered = false
-    private var lastTriggerAtMs = 0L
 
     private val screenUnlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = enforce()
@@ -69,6 +66,8 @@ class UnlockService : Service() {
             mainHandler.postDelayed(this, 1000L)
         }
     }
+
+    private val overlay by lazy { LockOverlay(this) }
 
     override fun onCreate() {
         super.onCreate()
@@ -94,6 +93,7 @@ class UnlockService : Service() {
             receiverRegistered = false
         }
         mainHandler.removeCallbacks(watchdog)
+        overlay.hide()
         mediaSession?.apply {
             isActive = false
             release()
@@ -103,26 +103,42 @@ class UnlockService : Service() {
     }
 
     private fun enforce() {
-        val window = UnlockSchedule.current() ?: return
-        if (window.key == AppPrefs.unlockSkipKey) return
-        // Pantalla apagada, bloqueada o en llamada: no molestar.
-        if (!getSystemService(PowerManager::class.java).isInteractive) return
-        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        if (getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) return
-
+        val window = UnlockSchedule.current()
+        // Pantalla apagada, bloqueada o en llamada: no tapar nada.
+        if (window == null || window.key == AppPrefs.unlockSkipKey ||
+            !getSystemService(PowerManager::class.java).isInteractive ||
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
+            getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
+        ) {
+            overlay.hide()
+            return
+        }
         val done = window.key == AppPrefs.unlockDoneKey
         val last = GymFitnessApp.last?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-        if (GymFitnessApp.visible && (done || last is UnlockActivity || last is AlarmActivity)) return
-
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastTriggerAtMs < RELAUNCH_MS) return
-        lastTriggerAtMs = now
-
-        val intent = when {
-            !done -> UnlockActivity.intent(this)
-            last != null && last !is UnlockActivity && last !is SplashActivity -> Intent(this, last.javaClass)
-            else -> Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORKOUTS, true)
+        if (GymFitnessApp.visible && (done || last is UnlockActivity || last is AlarmActivity)) {
+            overlay.hide()
+            return
         }
+        val end = UnlockSchedule.time(AppPrefs.getUnlockEnd(window.day))
+        if (done) {
+            overlay.show("Entrenamiento hasta las $end", "Regresar") {
+                val back = if (last != null && last !is UnlockActivity && last !is SplashActivity) {
+                    Intent(this, last.javaClass)
+                } else {
+                    Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WORKOUTS, true)
+                }
+                open(back)
+            }
+        } else {
+            val reps = AppPrefs.getUnlockReps(window.day)
+            val name = UnlockSchedule.exerciseLabel(AppPrefs.getUnlockExerciseForDay(window.day), reps)
+            overlay.show("Hora de entrenar\n$reps $name", "Desbloquear") {
+                open(UnlockActivity.intent(this))
+            }
+        }
+    }
+
+    private fun open(intent: Intent) {
         intent.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
