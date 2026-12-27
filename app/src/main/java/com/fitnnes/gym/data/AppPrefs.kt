@@ -215,6 +215,14 @@ object AppPrefs {
     val todayActiveSeconds: Int
         get() = activeMap()[dayKey(0)] ?: 0
 
+    var motionPause: Boolean
+        get() = prefs.getBoolean("day_clock_motion", true)
+        set(value) = prefs.edit().putBoolean("day_clock_motion", value).apply()
+
+    var motionWaitSeconds: Int
+        get() = prefs.getInt("day_clock_wait", 5)
+        set(value) = prefs.edit().putInt("day_clock_wait", value.coerceIn(3, 300)).apply()
+
     /** Segundos acumulados en el día "yyyy-MM-dd". */
     fun activeSecondsOf(dayKey: String): Int = activeMap()[dayKey] ?: 0
 
