@@ -30,6 +30,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import com.fitnnes.gym.R
+import com.fitnnes.gym.alarm.MotionAnalyzer
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.menu.MainActivity
 import com.google.mlkit.vision.common.InputImage
@@ -97,6 +98,10 @@ class WarmupActivity : AppCompatActivity() {
 
     @Volatile
     private var finished = false
+
+    @Volatile
+    private var motionDetected = true
+    private var motionAnalyzer: MotionAnalyzer? = null
 
     private val cameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -199,6 +204,12 @@ class WarmupActivity : AppCompatActivity() {
             .build()
         detector = PoseDetection.getClient(options)
 
+        if (AppPrefs.warmupMotionEnabled) {
+            motionAnalyzer = MotionAnalyzer { score ->
+                motionDetected = score >= AppPrefs.warmupMotionThreshold
+            }
+        }
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             == PackageManager.PERMISSION_GRANTED
         ) {
@@ -247,6 +258,10 @@ class WarmupActivity : AppCompatActivity() {
                 proxy.close()
                 return@setAnalyzer
             }
+
+            // Analizar movimiento si está activado
+            motionAnalyzer?.analyze(proxy)
+
             val rotation = proxy.imageInfo.rotationDegrees
             val w = if (rotation % 180 == 0) proxy.width else proxy.height
             val h = if (rotation % 180 == 0) proxy.height else proxy.width
@@ -411,6 +426,13 @@ class WarmupActivity : AppCompatActivity() {
 
     private fun handlePose(pose: Pose, w: Int, h: Int, mirrored: Boolean) {
         if (finished) return
+
+        // Si la detección de movimiento está activada y no hay movimiento, no contar
+        if (AppPrefs.warmupMotionEnabled && !motionDetected) {
+            tvHint.setText(R.string.warmup_hint_visible)
+            overlay.setPose(pose, w, h, mirrored, false, 0f, PoseOverlayView.JointType.ELBOW, 0f, PoseOverlayView.ExerciseType.PUSHUP)
+            return
+        }
 
         val side = pickSide(pose)
         if (side == null) {

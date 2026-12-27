@@ -367,11 +367,16 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         val etWarmupReps = view.findViewById<EditText>(R.id.etWarmupReps)
         val switchWarmupAfterAlarm = view.findViewById<SwitchCompat>(R.id.switchWarmupAfterAlarm)
+        val switchWarmupMotion = view.findViewById<SwitchCompat>(R.id.switchWarmupMotion)
         val rowUnlockByDay = view.findViewById<View>(R.id.rowUnlockByDay)
         etWarmupReps.setText(AppPrefs.warmupReps.toString())
         switchWarmupAfterAlarm.isChecked = AppPrefs.warmupAfterAlarm
         switchWarmupAfterAlarm.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.warmupAfterAlarm = isChecked
+        }
+        switchWarmupMotion.isChecked = AppPrefs.warmupMotionEnabled
+        switchWarmupMotion.setOnCheckedChangeListener { _, isChecked ->
+            AppPrefs.warmupMotionEnabled = isChecked
         }
         rowUnlockByDay.setOnClickListener { showUnlockByDayDialog() }
 
@@ -616,6 +621,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             "Termina: ${clock(AppPrefs.getUnlockEnd(d))}",
             "Ejercicio: " + unlockExercises.first { it.first == AppPrefs.getUnlockExerciseForDay(d) }.second,
             "Repeticiones: ${AppPrefs.getUnlockReps(d)}",
+            "Pausar si no hay movimiento: " + if (AppPrefs.unlockMotionEnabled) "SÍ" else "NO",
             "Copiar a todos los días"
         )
         androidx.appcompat.app.AlertDialog.Builder(requireContext())
@@ -634,6 +640,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                         .setItems((1..100).map { it.toString() }.toTypedArray()) { _, w ->
                             AppPrefs.setUnlockReps(d, w + 1); again()
                         }.show()
+                    5 -> { AppPrefs.unlockMotionEnabled = !AppPrefs.unlockMotionEnabled; again() }
                     else -> {
                         unlockDays.forEach { (o, _) ->
                             AppPrefs.setUnlockDayEnabled(o, on)

@@ -27,6 +27,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import com.fitnnes.gym.R
+import com.fitnnes.gym.alarm.MotionAnalyzer
 import com.fitnnes.gym.data.AppPrefs
 import com.fitnnes.gym.menu.MainActivity
 import com.fitnnes.gym.warmup.ExerciseCounter
@@ -79,6 +80,10 @@ class UnlockActivity : AppCompatActivity() {
     private var exerciseName = "PUSHUP"
     private var unlocked = false
     private var windowKey = ""
+
+    @Volatile
+    private var motionDetected = true
+    private var motionAnalyzer: MotionAnalyzer? = null
 
     // Mantener 15 s da la prueba por cumplida; el horario sigue activo.
     private val skip = Runnable { unlockApp() }
@@ -177,6 +182,12 @@ class UnlockActivity : AppCompatActivity() {
             .build()
         detector = PoseDetection.getClient(options)
 
+        if (AppPrefs.unlockMotionEnabled) {
+            motionAnalyzer = MotionAnalyzer { score ->
+                motionDetected = score >= AppPrefs.unlockMotionThreshold
+            }
+        }
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             == PackageManager.PERMISSION_GRANTED
         ) {
@@ -267,6 +278,10 @@ class UnlockActivity : AppCompatActivity() {
                 proxy.close()
                 return@setAnalyzer
             }
+
+            // Analizar movimiento si está activado
+            motionAnalyzer?.analyze(proxy)
+
             val rotation = proxy.imageInfo.rotationDegrees
             val w = if (rotation % 180 == 0) proxy.width else proxy.height
             val h = if (rotation % 180 == 0) proxy.height else proxy.width
@@ -435,6 +450,13 @@ class UnlockActivity : AppCompatActivity() {
 
     private fun handlePose(pose: Pose, w: Int, h: Int, mirrored: Boolean) {
         if (unlocked) return
+
+        // Si la detección de movimiento está activada y no hay movimiento, no contar
+        if (AppPrefs.unlockMotionEnabled && !motionDetected) {
+            overlay.visibility = View.INVISIBLE
+            tvHint.text = "Mueve el cuerpo para contar"
+            return
+        }
 
         val side = pickSide(pose)
         if (side == null) {
