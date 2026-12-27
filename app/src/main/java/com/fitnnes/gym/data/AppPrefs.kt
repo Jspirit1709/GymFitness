@@ -131,16 +131,6 @@ object AppPrefs {
         get() = prefs.getBoolean("warmup_front_camera", true)
         set(value) = prefs.edit().putBoolean("warmup_front_camera", value).apply()
 
-    /** Si está activo, el calentamiento se pausa si no detecta movimiento por cámara. */
-    var warmupMotionEnabled: Boolean
-        get() = prefs.getBoolean("warmup_motion_enabled", false)
-        set(value) = prefs.edit().putBoolean("warmup_motion_enabled", value).apply()
-
-    /** Umbral de movimiento para calentamiento (0.0 - 1.0). */
-    var warmupMotionThreshold: Float
-        get() = prefs.getFloat("warmup_motion_threshold", 0.02f)
-        set(value) = prefs.edit().putFloat("warmup_motion_threshold", value.coerceIn(0.001f, 0.5f)).apply()
-
     // ---------- Desbloqueo con ejercicio por día ----------
 
     fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 1)
@@ -174,16 +164,6 @@ object AppPrefs {
     var unlockSkipKey: String
         get() = prefs.getString("unlock_skip_key", "") ?: ""
         set(value) = prefs.edit().putString("unlock_skip_key", value).apply()
-
-    /** Si está activo, el desbloqueo se pausa si no detecta movimiento por cámara. */
-    var unlockMotionEnabled: Boolean
-        get() = prefs.getBoolean("unlock_motion_enabled", false)
-        set(value) = prefs.edit().putBoolean("unlock_motion_enabled", value).apply()
-
-    /** Umbral de movimiento para desbloqueo (0.0 - 1.0). */
-    var unlockMotionThreshold: Float
-        get() = prefs.getFloat("unlock_motion_threshold", 0.02f)
-        set(value) = prefs.edit().putFloat("unlock_motion_threshold", value.coerceIn(0.001f, 0.5f)).apply()
 
     /** Ejercicio de desbloqueo para un día (Calendar.SUNDAY..Calendar.SATURDAY). Predeterminado: PUSHUP. */
     fun getUnlockExerciseForDay(dayOfWeek: Int): String {
@@ -248,6 +228,21 @@ object AppPrefs {
             prefs.edit().putString("day_clock_key", dayKey(0)).putLong("day_clock_start", start).apply()
         }
         return ((now - start) / 1000L).toInt()
+    }
+
+    var motionPause: Boolean
+        get() = prefs.getBoolean("day_clock_motion", true)
+        set(value) = prefs.edit().putBoolean("day_clock_motion", value).apply()
+
+    var motionWaitSeconds: Int
+        get() = prefs.getInt("day_clock_wait", 5)
+        set(value) = prefs.edit().putInt("day_clock_wait", value.coerceIn(3, 300)).apply()
+
+    /** Descuenta del reloj "Hoy" el tiempo sin movimiento. */
+    fun holdDayClock(ms: Long) {
+        val start = prefs.getLong("day_clock_start", 0L)
+        if (start <= 0L) return
+        prefs.edit().putLong("day_clock_start", minOf(start + ms, System.currentTimeMillis())).apply()
     }
 
     /** Segundos acumulados en el día "yyyy-MM-dd". */

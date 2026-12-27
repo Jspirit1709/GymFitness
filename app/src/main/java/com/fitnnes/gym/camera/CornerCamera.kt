@@ -5,6 +5,15 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import android.os.SystemClock
+import com.fitnnes.gym.warmup.PoseOverlayView
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.pose.Pose
+import com.google.mlkit.vision.pose.PoseDetection
+import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
+import java.util.concurrent.Executors
+import kotlin.math.hypot
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -23,6 +32,19 @@ object CornerCamera {
     private const val TAG = "CornerCamera"
     private var provider: ProcessCameraProvider? = null
     private var preview: Preview? = null
+    private var analysis: ImageAnalysis? = null
+    private var overlay: PoseOverlayView? = null
+    private val executor = Executors.newSingleThreadExecutor()
+    private val detector by lazy {
+        PoseDetection.getClient(
+            AccuratePoseDetectorOptions.Builder()
+                .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
+                .build()
+        )
+    }
+    private var points = emptyMap<Int, Pair<Float, Float>>()
+    private var lastMove = 0L
+    private var lastFrame = 0L
 
     fun attach(activity: AppCompatActivity, view: PreviewView) {
         if (!AppPrefs.cornerCameraEnabled ||
@@ -45,12 +67,42 @@ object CornerCamera {
                     // antes de atar este a el ciclo de vida de la activity.
                     preview?.let { p.unbind(it) }
                     preview = prev
+                    analysis?.let { p.unbind(it) }
+                    overlay?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+                    val lines = PoseOverlayView(activity)
+                    overlay = lines
+                    val frames = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                    frames.setAnalyzer(executor) { proxy ->
+                        val media = proxy.image
+                        if (media == null) {
+                            proxy.close()
+                            return@setAnalyzer
+                        }
+                        val rotation = proxy.imageInfo.rotationDegrees
+                        val w = if (rotation % 180 == 0) proxy.width else proxy.height
+                        val h = if (rotation % 180 == 0) proxy.height else proxy.width
+                        detector.process(InputImage.fromMediaImage(media, rotation))
+                            .addOnSuccessListener { pose ->
+                                // La vista previa ya está en espejo y las líneas van dentro.
+                                lines.setPose(pose, w, h, false)
+                                track(pose, w)
+                            }
+                            .addOnCompleteListener { proxy.close() }
+                    }
+                    analysis = frames
                     val front = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
                     view.scaleX = if (front) -1f else 1f
                     p.bindToLifecycle(
                         activity,
                         if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
-                        prev
+                        prev,
+                        frames
+                    )
+                    view.addView(
+                        lines,
+                        android.widget.FrameLayout.LayoutParams(-1, -1)
                     )
                 }.onFailure { Log.w(TAG, "No se pudo abrir la cámara", it) }
             }, ContextCompat.getMainExecutor(activity))
@@ -59,7 +111,26 @@ object CornerCamera {
         }
     }
 
+    /** Sin movimiento durante el tiempo de espera, el reloj "Hoy" deja de avanzar. */
+    private fun track(pose: Pose, width: Int) {
+        val now = SystemClock.elapsedRealtime()
+        val current = pose.allPoseLandmarks
+            .filter { it.inFrameLikelihood >= 0.6f }
+            .associate { it.landmarkType to (it.position.x to it.position.y) }
+        val moves = current.mapNotNull { (type, p) ->
+            points[type]?.let { hypot(p.first - it.first, p.second - it.second) }
+        }
+        // Se mueve si el desplazamiento medio supera el 1.5 % del ancho.
+        if (moves.size >= 3 && moves.average() > width * 0.015) lastMove = now
+        points = current
+        if (AppPrefs.motionPause && lastFrame > 0L && now - lastMove > AppPrefs.motionWaitSeconds * 1000L) {
+            AppPrefs.holdDayClock(now - lastFrame)
+        }
+        lastFrame = now
+    }
+
     fun detach() {
+        runCatching { analysis?.let { provider?.unbind(it) } }
         runCatching {
             preview?.let { provider?.unbind(it) }
         }

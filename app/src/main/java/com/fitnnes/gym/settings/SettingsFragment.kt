@@ -163,6 +163,36 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 ?.let { refreshAlarmPermissionsStatus(it) }
         }
 
+    private fun addMotionSwitch(view: View) {
+        val row = view.findViewById<View>(R.id.switchCornerCamera).parent as View
+        val card = row.parent as ViewGroup
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        card.addView(SwitchCompat(requireContext()).apply {
+            text = "Pausar reloj \"Hoy\" sin movimiento"
+            setTextColor(requireContext().getColor(R.color.text_primary))
+            setPadding(pad, pad, pad, pad)
+            isChecked = AppPrefs.motionPause
+            setOnCheckedChangeListener { _, on -> AppPrefs.motionPause = on }
+        }, card.indexOfChild(row) + 1)
+
+        val options = listOf(3, 5, 10, 15, 30, 60, 120)
+        fun label() = "Tiempo de espera: ${AppPrefs.motionWaitSeconds} s (toca para cambiar)"
+        card.addView(android.widget.TextView(requireContext()).apply {
+            text = label()
+            textSize = 16f
+            setTextColor(requireContext().getColor(R.color.text_primary))
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener {
+                androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Pausar después de")
+                    .setItems(options.map { "$it segundos" }.toTypedArray()) { _, i ->
+                        AppPrefs.motionWaitSeconds = options[i]
+                        text = label()
+                    }.show()
+            }
+        }, card.indexOfChild(row) + 2)
+    }
+
     /** Oculta la antigua "Abrir la app sola" y deja solo los permisos. */
     private fun hideAlarmOptions(view: View) {
         val card = view.findViewById<View>(R.id.rowBatteryOptimization).parent as ViewGroup
@@ -178,6 +208,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         hideAlarmOptions(view)
+        addMotionSwitch(view)
 
         val switchSound = view.findViewById<SwitchCompat>(R.id.switchSound)
         val switchVibration = view.findViewById<SwitchCompat>(R.id.switchVibration)
@@ -367,16 +398,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         val etWarmupReps = view.findViewById<EditText>(R.id.etWarmupReps)
         val switchWarmupAfterAlarm = view.findViewById<SwitchCompat>(R.id.switchWarmupAfterAlarm)
-        val switchWarmupMotion = view.findViewById<SwitchCompat>(R.id.switchWarmupMotion)
         val rowUnlockByDay = view.findViewById<View>(R.id.rowUnlockByDay)
         etWarmupReps.setText(AppPrefs.warmupReps.toString())
         switchWarmupAfterAlarm.isChecked = AppPrefs.warmupAfterAlarm
         switchWarmupAfterAlarm.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.warmupAfterAlarm = isChecked
-        }
-        switchWarmupMotion.isChecked = AppPrefs.warmupMotionEnabled
-        switchWarmupMotion.setOnCheckedChangeListener { _, isChecked ->
-            AppPrefs.warmupMotionEnabled = isChecked
         }
         rowUnlockByDay.setOnClickListener { showUnlockByDayDialog() }
 
@@ -621,7 +647,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             "Termina: ${clock(AppPrefs.getUnlockEnd(d))}",
             "Ejercicio: " + unlockExercises.first { it.first == AppPrefs.getUnlockExerciseForDay(d) }.second,
             "Repeticiones: ${AppPrefs.getUnlockReps(d)}",
-            "Pausar si no hay movimiento: " + if (AppPrefs.unlockMotionEnabled) "SÍ" else "NO",
             "Copiar a todos los días"
         )
         androidx.appcompat.app.AlertDialog.Builder(requireContext())
@@ -640,7 +665,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                         .setItems((1..100).map { it.toString() }.toTypedArray()) { _, w ->
                             AppPrefs.setUnlockReps(d, w + 1); again()
                         }.show()
-                    5 -> { AppPrefs.unlockMotionEnabled = !AppPrefs.unlockMotionEnabled; again() }
                     else -> {
                         unlockDays.forEach { (o, _) ->
                             AppPrefs.setUnlockDayEnabled(o, on)

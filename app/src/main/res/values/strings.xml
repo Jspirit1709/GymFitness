@@ -120,7 +120,6 @@
     <string name="settings_warmup_title">CALENTAMIENTO CON FLEXIONES</string>
     <string name="settings_warmup_reps">Flexiones para cerrar el calentamiento</string>
     <string name="settings_warmup_after_alarm">Abrir el calentamiento al apagar la alarma</string>
-    <string name="settings_warmup_motion">Pausar si no hay movimiento</string>
     <string name="import_summary">Importado: %1$d ejercicios, %2$d planes, %3$d sesiones, %4$d días marcados, %5$d ajustes</string>
     <string name="import_error">No se pudo importar el archivo</string>
     <string name="export_success">Copia completa exportada correctamente</string>
