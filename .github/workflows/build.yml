@@ -21,16 +21,24 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download Gradle
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate wrapper files (isolated, does not evaluate this project)
         run: |
-          wget https://services.gradle.org/distributions/gradle-8.7-bin.zip
-          unzip gradle-8.7-bin.zip
-          export PATH=$PATH:$PWD/gradle-8.7/bin
+          mkdir -p /tmp/wrapper-gen
+          cd /tmp/wrapper-gen
+          touch settings.gradle
+          gradle wrapper --gradle-version 8.7
+          mkdir -p "$GITHUB_WORKSPACE/gradle/wrapper"
+          cp gradle/wrapper/gradle-wrapper.jar "$GITHUB_WORKSPACE/gradle/wrapper/"
+          cp gradle/wrapper/gradle-wrapper.properties "$GITHUB_WORKSPACE/gradle/wrapper/"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: |
-          export PATH=$PATH:$PWD/gradle-8.7/bin
-          gradle-8.7/bin/gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
