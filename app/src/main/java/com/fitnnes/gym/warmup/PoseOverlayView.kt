@@ -176,7 +176,7 @@ class PoseOverlayView @JvmOverloads constructor(
         fun mapY(y: Float): Float = offsetY + y * scale
 
         // Color basado en validez de la posición
-        val skeletonColor = if (isValidPosition) colorGood else colorWarning
+        val skeletonColor = colorGood
         linePaint.color = skeletonColor
         dotStroke.color = skeletonColor
 
@@ -201,45 +201,6 @@ class PoseOverlayView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, 4f * density, dotFill)
             canvas.drawCircle(cx, cy, 4f * density, dotStroke)
         }
-
-        // Dibujar articulación clave más grande con indicador de estado
-        val keyLandmark = when (jointType) {
-            JointType.ELBOW -> when (exerciseType) {
-                ExerciseType.PUSHUP -> PoseLandmark.LEFT_ELBOW
-                else -> PoseLandmark.LEFT_KNEE
-            }
-            JointType.KNEE -> PoseLandmark.LEFT_KNEE
-            JointType.HIP -> PoseLandmark.LEFT_HIP
-        }
-        val keyL = p.getPoseLandmark(keyLandmark)
-        if (keyL != null && keyL.inFrameLikelihood >= MIN_LIKELIHOOD) {
-            val kx = mapX(keyL.position.x)
-            val ky = mapY(keyL.position.y)
-            val isInOkZone = when (jointType) {
-                JointType.ELBOW -> keyJointAngle <= 110f  // Profundidad para flexiones
-                else -> true
-            }
-            keyJointPaint.color = if (isInOkZone) colorGood else colorBad
-            canvas.drawCircle(kx, ky, 11f * density, keyJointPaint)
-            
-            // Mostrar ángulo en grados
-            val angleText = "${keyJointAngle.toInt()}°"
-            canvas.drawText(angleText, kx + 16f * density, ky - 12f * density, textPaint)
-        }
-
-        // Medidor de profundidad (barra lateral)
-        val barX = 18f * density
-        val barY = height - 190f * density
-        val barH = 150f * density
-        val barW = 16f * density
-        canvas.drawRect(barX, barY, barX + barW, barY + barH, depthBarBg)
-        
-        val gaugeColor = if (depthGauge > 0.85f) colorGood else colorWarning
-        depthBarFill.color = gaugeColor
-        val fillH = (barH - 4f * density) * depthGauge
-        canvas.drawRect(barX + 2f * density, barY + 2f * density + (barH - 4f * density) * (1 - depthGauge), 
-                      barX + barW - 2f * density, barY + 2f * density + (barH - 4f * density) * (1 - depthGauge) + fillH, 
-                      depthBarFill)
     }
 
     /** Solo dibuja puntos fiables y que estén dentro de la imagen. */

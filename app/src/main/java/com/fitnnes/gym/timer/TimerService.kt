@@ -104,7 +104,6 @@ class TimerService : Service() {
     private val dayHandler = Handler(Looper.getMainLooper())
     private val dayTicker = object : Runnable {
         override fun run() {
-            if (isRunning && !isPaused) AppPrefs.addTodayActiveSecond()
             dayHandler.postDelayed(this, 1000L)
         }
     }

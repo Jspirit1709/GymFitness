@@ -92,6 +92,8 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private val dayUiHandler = Handler(Looper.getMainLooper())
     private val dayUiRefresh = object : Runnable {
         override fun run() {
+            // Cuenta solo mientras estás dentro del ejercicio y (si se pide) moviéndote.
+            if (!CornerCamera.idle) AppPrefs.addTodayActiveSecond()
             refreshDayTimer()
             dayUiHandler.postDelayed(this, 1000L)
         }
@@ -337,8 +339,6 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         }
         rootLayout.setBackgroundColor(ContextCompat.getColor(this, bgColor))
 
-        // El reloj del día arranca solo con un ejercicio corriendo; luego no se detiene.
-        if (!state.isPaused) AppPrefs.dayClockSeconds(begin = true)
         btnPauseResume.setImageResource(if (state.isPaused) R.drawable.ic_play else R.drawable.ic_pause)
 
         if (state.nextExerciseName != null) {
@@ -658,7 +658,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     }
 
     private fun refreshDayTimer() {
-        tvDayTimer.text = formatDay(AppPrefs.dayClockSeconds())
+        tvDayTimer.text = formatDay(AppPrefs.todayActiveSeconds)
     }
 
     private fun goToMenu() {
@@ -670,12 +670,14 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         super.onResume()
         refreshCornerCamera()
         dayUiHandler.removeCallbacks(dayUiRefresh)
-        dayUiHandler.post(dayUiRefresh)
+        refreshDayTimer()
+        dayUiHandler.postDelayed(dayUiRefresh, 1000L)
     }
 
     override fun onPause() {
         dayUiHandler.removeCallbacks(dayUiRefresh)
         CornerCamera.detach()
+        AppPrefs.flushActive()
         super.onPause()
     }
 

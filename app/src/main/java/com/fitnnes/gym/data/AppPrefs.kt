@@ -215,36 +215,6 @@ object AppPrefs {
     val todayActiveSeconds: Int
         get() = activeMap()[dayKey(0)] ?: 0
 
-    /**
-     * Reloj del día, independiente del temporizador: arranca la primera vez que se muestra
-     * y sigue corriendo aunque pauses, detengas, cambies de ejercicio o cierres la app.
-     */
-    fun dayClockSeconds(begin: Boolean = false): Int {
-        val now = System.currentTimeMillis()
-        var start = prefs.getLong("day_clock_start", 0L)
-        if (prefs.getString("day_clock_key", "") != dayKey(0) || start <= 0L || start > now) {
-            if (!begin) return 0
-            start = now
-            prefs.edit().putString("day_clock_key", dayKey(0)).putLong("day_clock_start", start).apply()
-        }
-        return ((now - start) / 1000L).toInt()
-    }
-
-    var motionPause: Boolean
-        get() = prefs.getBoolean("day_clock_motion", true)
-        set(value) = prefs.edit().putBoolean("day_clock_motion", value).apply()
-
-    var motionWaitSeconds: Int
-        get() = prefs.getInt("day_clock_wait", 5)
-        set(value) = prefs.edit().putInt("day_clock_wait", value.coerceIn(3, 300)).apply()
-
-    /** Descuenta del reloj "Hoy" el tiempo sin movimiento. */
-    fun holdDayClock(ms: Long) {
-        val start = prefs.getLong("day_clock_start", 0L)
-        if (start <= 0L) return
-        prefs.edit().putLong("day_clock_start", minOf(start + ms, System.currentTimeMillis())).apply()
-    }
-
     /** Segundos acumulados en el día "yyyy-MM-dd". */
     fun activeSecondsOf(dayKey: String): Int = activeMap()[dayKey] ?: 0
 
@@ -279,7 +249,6 @@ object AppPrefs {
     fun resetTodayActiveSeconds() {
         val map = activeMap()
         map.remove(dayKey(0))
-        prefs.edit().remove("day_clock_start").apply()
         saveActive()
     }
 

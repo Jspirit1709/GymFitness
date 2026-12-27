@@ -123,13 +123,18 @@ object CornerCamera {
         // Se mueve si el desplazamiento medio supera el 1.5 % del ancho.
         if (moves.size >= 3 && moves.average() > width * 0.015) lastMove = now
         points = current
-        if (AppPrefs.motionPause && lastFrame > 0L && now - lastMove > AppPrefs.motionWaitSeconds * 1000L) {
-            AppPrefs.holdDayClock(now - lastFrame)
-        }
         lastFrame = now
     }
 
+    /** true si la cámara lleva más del tiempo de espera sin verte mover. */
+    val idle: Boolean
+        get() = AppPrefs.motionPause && lastFrame > 0L &&
+            SystemClock.elapsedRealtime() - lastMove > AppPrefs.motionWaitSeconds * 1000L
+
     fun detach() {
+        lastFrame = 0L
+        lastMove = 0L
+        points = emptyMap()
         runCatching { analysis?.let { provider?.unbind(it) } }
         runCatching {
             preview?.let { provider?.unbind(it) }
