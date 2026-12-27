@@ -133,14 +133,26 @@ object AppPrefs {
 
     // ---------- Desbloqueo con ejercicio por día ----------
 
-    fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 1)
+    fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 3)
     fun setUnlockReps(day: Int, v: Int) = prefs.edit().putInt("unlock_reps_$day", v.coerceIn(1, 100)).apply()
     fun isUnlockDayEnabled(day: Int) = prefs.getBoolean("unlock_on_$day", false)
     fun setUnlockDayEnabled(day: Int, v: Boolean) = prefs.edit().putBoolean("unlock_on_$day", v).apply()
-    /** Horas en minutos desde medianoche (predeterminado 17:00 a 20:00). */
-    fun getUnlockStart(day: Int) = prefs.getInt("unlock_start_$day", 17 * 60)
+    /** Horas en minutos desde medianoche (predeterminado horario dinámico para pruebas). */
+    fun getUnlockStart(day: Int): Int {
+        val saved = prefs.getInt("unlock_start_$day", -1)
+        if (saved != -1) return saved
+        // Valor por defecto: hora actual - 1 minuto
+        val cal = java.util.Calendar.getInstance()
+        return cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE) - 1
+    }
     fun setUnlockStart(day: Int, v: Int) = prefs.edit().putInt("unlock_start_$day", v).apply()
-    fun getUnlockEnd(day: Int) = prefs.getInt("unlock_end_$day", 20 * 60)
+    fun getUnlockEnd(day: Int): Int {
+        val saved = prefs.getInt("unlock_end_$day", -1)
+        if (saved != -1) return saved
+        // Valor por defecto: hora actual + 10 minutos
+        val cal = java.util.Calendar.getInstance()
+        return cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE) + 10
+    }
     fun setUnlockEnd(day: Int, v: Int) = prefs.edit().putInt("unlock_end_$day", v).apply()
 
     fun getWeekIds(day: Int): List<String> =

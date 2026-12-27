@@ -26,6 +26,7 @@ import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.TorchState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ class WarmupActivity : AppCompatActivity() {
     private lateinit var tvHint: TextView
     private lateinit var btnFlip: TextView
     private lateinit var btnEmergency: TextView
+    private lateinit var btnTorch: TextView
     private lateinit var spinnerDifficulty: Spinner
     private lateinit var btnPushup: TextView
     private lateinit var btnSquat: TextView
@@ -127,6 +129,7 @@ class WarmupActivity : AppCompatActivity() {
         tvHint = findViewById(R.id.tvWarmupHint)
         btnFlip = findViewById(R.id.btnWarmupFlip)
         btnEmergency = findViewById(R.id.btnWarmupEmergency)
+        btnTorch = findViewById(R.id.btnWarmupTorch)
         spinnerDifficulty = findViewById(R.id.spinnerDifficulty)
         btnPushup = findViewById(R.id.btnPushup)
         btnSquat = findViewById(R.id.btnSquat)
@@ -183,6 +186,12 @@ class WarmupActivity : AppCompatActivity() {
             counter.lostPosition()
             overlay.setPose(null, 0, 0, useFront)
             bindCamera()
+        }
+
+        btnTorch.setOnClickListener {
+            provider?.cameraControl?.enableTorch(
+                (provider?.cameraInfo?.torchState?.value == TorchState.OFF)
+            )
         }
 
         // Salida de emergencia: mantener pulsado 10 s (por si la cámara falla).

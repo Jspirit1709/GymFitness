@@ -44,11 +44,18 @@ class PoseOverlayView @JvmOverloads constructor(
     private val colorWarning = Color.parseColor("#ffd23f")
     private val colorBad = Color.parseColor("#ff4d4d")
     private val colorBg = Color.parseColor("#070b09")
+    private val colorHighlight = Color.parseColor("#ffffff")  // Blanco para resaltar hombros, codos, manos
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 4f * density
         strokeCap = Paint.Cap.ROUND
         style = Paint.Style.STROKE
+    }
+    private val highlightLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 6f * density
+        strokeCap = Paint.Cap.ROUND
+        style = Paint.Style.STROKE
+        color = colorHighlight
     }
     private val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -56,6 +63,15 @@ class PoseOverlayView @JvmOverloads constructor(
     private val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = 2.5f * density
         style = Paint.Style.STROKE
+    }
+    private val highlightDotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = colorHighlight
+    }
+    private val highlightDotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 3f * density
+        style = Paint.Style.STROKE
+        color = colorGood
     }
     private val keyJointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -185,10 +201,13 @@ class PoseOverlayView @JvmOverloads constructor(
             val la = p.getPoseLandmark(a) ?: continue
             val lb = p.getPoseLandmark(b) ?: continue
             if (!visible(la) || !visible(lb)) continue
+            // Resaltar líneas de hombros a codos y codos a manos (brazos)
+            val isArmLine = isArmConnection(a, b)
+            val paint = if (isArmLine) highlightLinePaint else linePaint
             canvas.drawLine(
                 mapX(la.position.x), mapY(la.position.y),
                 mapX(lb.position.x), mapY(lb.position.y),
-                linePaint
+                paint
             )
         }
 
@@ -198,8 +217,15 @@ class PoseOverlayView @JvmOverloads constructor(
             if (!visible(l)) continue
             val cx = mapX(l.position.x)
             val cy = mapY(l.position.y)
-            canvas.drawCircle(cx, cy, 4f * density, dotFill)
-            canvas.drawCircle(cx, cy, 4f * density, dotStroke)
+            // Resaltar hombros, codos y manos
+            val isKeyPoint = isKeyLandmark(lm)
+            if (isKeyPoint) {
+                canvas.drawCircle(cx, cy, 6f * density, highlightDotFill)
+                canvas.drawCircle(cx, cy, 6f * density, highlightDotStroke)
+            } else {
+                canvas.drawCircle(cx, cy, 4f * density, dotFill)
+                canvas.drawCircle(cx, cy, 4f * density, dotStroke)
+            }
         }
 
         // Dibujar articulación clave más grande con indicador de estado
@@ -245,6 +271,26 @@ class PoseOverlayView @JvmOverloads constructor(
     /** Solo dibuja puntos fiables y que estén dentro de la imagen. */
     private fun visible(l: PoseLandmark) = l.inFrameLikelihood >= MIN_LIKELIHOOD &&
         l.position.x >= 0f && l.position.x <= imageW && l.position.y >= 0f && l.position.y <= imageH
+
+    /** Detecta si una conexión es parte del brazo (hombro-codo o codo-mano). */
+    private fun isArmConnection(a: Int, b: Int): Boolean {
+        val armLandmarks = setOf(
+            PoseLandmark.LEFT_SHOULDER, PoseLandmark.RIGHT_SHOULDER,
+            PoseLandmark.LEFT_ELBOW, PoseLandmark.RIGHT_ELBOW,
+            PoseLandmark.LEFT_WRIST, PoseLandmark.RIGHT_WRIST
+        )
+        return a in armLandmarks && b in armLandmarks
+    }
+
+    /** Detecta si un landmark es clave (hombro, codo o mano/muñeca). */
+    private fun isKeyLandmark(lm: Int): Boolean {
+        return lm == PoseLandmark.LEFT_SHOULDER ||
+               lm == PoseLandmark.RIGHT_SHOULDER ||
+               lm == PoseLandmark.LEFT_ELBOW ||
+               lm == PoseLandmark.RIGHT_ELBOW ||
+               lm == PoseLandmark.LEFT_WRIST ||
+               lm == PoseLandmark.RIGHT_WRIST
+    }
 
     companion object {
         private const val MIN_LIKELIHOOD = 0.6f
