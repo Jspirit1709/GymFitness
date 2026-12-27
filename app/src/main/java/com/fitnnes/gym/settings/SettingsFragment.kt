@@ -163,8 +163,21 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 ?.let { refreshAlarmPermissionsStatus(it) }
         }
 
+    /** Oculta la antigua "Abrir la app sola" y deja solo los permisos. */
+    private fun hideAlarmOptions(view: View) {
+        val card = view.findViewById<View>(R.id.rowBatteryOptimization).parent as ViewGroup
+        val firstKept = card.indexOfChild(view.findViewById(R.id.rowBatteryOptimization))
+        for (i in 0 until firstKept) card.getChildAt(i).visibility = View.GONE
+        val test = card.indexOfChild(view.findViewById(R.id.btnTestAlarm))
+        card.getChildAt(test).visibility = View.GONE
+        card.getChildAt(test - 1).visibility = View.GONE
+        val page = card.parent as ViewGroup
+        (page.getChildAt(page.indexOfChild(card) - 1) as? android.widget.TextView)?.text = "Permisos"
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        hideAlarmOptions(view)
 
         val switchSound = view.findViewById<SwitchCompat>(R.id.switchSound)
         val switchVibration = view.findViewById<SwitchCompat>(R.id.switchVibration)
@@ -557,6 +570,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setItems(labels) { _, i -> showUnlockDay(unlockDays[i].first, unlockDays[i].second) }
             .setPositiveButton(android.R.string.ok, null)
             .setNeutralButton("Poner para todos") { _, _ -> setupAllDays() }
+            .setNegativeButton("Emergencia: " + if (AppPrefs.unlockEmergencyEnabled) "SÍ" else "NO") { _, _ ->
+                AppPrefs.unlockEmergencyEnabled = !AppPrefs.unlockEmergencyEnabled
+                showUnlockByDayDialog()
+            }
             .show()
     }
 

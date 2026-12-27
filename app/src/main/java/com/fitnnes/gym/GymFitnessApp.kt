@@ -30,6 +30,9 @@ class GymFitnessApp : Application() {
             override fun onActivityDestroyed(a: Activity) {}
         })
         AppPrefs.init(this)
+        // La apertura a una hora fija se quitó: queda apagada aunque venga en un respaldo.
+        AppPrefs.alarmEnabled = false
+        com.fitnnes.gym.alarm.AlarmScheduler.cancel(this)
         ManualWorkoutDays.init(this)
         Repository.init(this)
         com.fitnnes.gym.week.WeekNotifier.schedule(this)

@@ -77,5 +77,15 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Emergencia: mantén 15 s" />
+
+        <ProgressBar
+            android:id="@+id/pbUnlockEmergency"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:layout_marginStart="32dp"
+            android:layout_marginEnd="32dp"
+            android:max="150"
+            android:visibility="invisible" />
     </LinearLayout>
 </FrameLayout>

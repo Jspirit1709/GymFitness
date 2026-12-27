@@ -169,22 +169,6 @@
         android:textColor="#FFFFFF"
         android:textSize="13sp" />
 
-    <TextView
-        android:id="@+id/btnWarmupTorch"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="150dp"
-        android:layout_marginEnd="14dp"
-        android:background="#66000000"
-        android:paddingStart="12dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="6dp"
-        android:text="💡 Luz"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp" />
-
     <!-- Abajo: contador grande y pista -->
     <LinearLayout
         android:layout_width="match_parent"

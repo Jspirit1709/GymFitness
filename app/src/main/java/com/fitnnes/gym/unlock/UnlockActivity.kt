@@ -82,6 +82,21 @@ class UnlockActivity : AppCompatActivity() {
 
     // Mantener 15 s da la prueba por cumplida; el horario sigue activo.
     private val skip = Runnable { unlockApp() }
+    // Llena la barra mientras se mantiene presionado (150 pasos de 100 ms).
+    private val fill = object : Runnable {
+        override fun run() {
+            findViewById<android.widget.ProgressBar>(R.id.pbUnlockEmergency).incrementProgressBy(1)
+            handler.postDelayed(this, 100L)
+        }
+    }
+    private fun showFill(on: Boolean) {
+        val bar = findViewById<android.widget.ProgressBar>(R.id.pbUnlockEmergency)
+        handler.removeCallbacks(fill)
+        bar.progress = 0
+        bar.visibility = if (on) View.VISIBLE else View.INVISIBLE
+        if (on) handler.postDelayed(fill, 100L)
+    }
+
     private val windowCheck = object : Runnable {
         override fun run() {
             if (UnlockSchedule.current() == null) finish() else handler.postDelayed(this, 1000L)
@@ -139,11 +154,20 @@ class UnlockActivity : AppCompatActivity() {
         loadDailyExercise(window.day)
         handler.post(windowCheck)
 
+        findViewById<View>(R.id.btnUnlockEmergency).visibility =
+            if (AppPrefs.unlockEmergencyEnabled) View.VISIBLE else View.GONE
+
         // Salida de emergencia: mantener 20 segundos (por si falla la cámara).
         findViewById<View>(R.id.btnUnlockEmergency).setOnTouchListener { _, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> handler.postDelayed(skip, 15_000L)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(skip)
+                MotionEvent.ACTION_DOWN -> {
+                    handler.postDelayed(skip, 15_000L)
+                    showFill(true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(skip)
+                    showFill(false)
+                }
             }
             true
         }
