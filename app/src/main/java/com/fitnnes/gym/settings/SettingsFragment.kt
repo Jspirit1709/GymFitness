@@ -630,6 +630,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                                 }
                                 AppPrefs.unlockDoneKey = ""
                                 AppPrefs.unlockSkipKey = ""
+                                com.fitnnes.gym.unlock.UnlockScheduler.schedule(requireContext())
                                 showUnlockByDayDialog()
                             }.show()
                     }.show()
@@ -654,9 +655,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setItems(items) { _, i ->
                 val again = { showUnlockDay(d, name) }
                 when (i) {
-                    0 -> { AppPrefs.setUnlockDayEnabled(d, !on); again() }
-                    1 -> pickTime(AppPrefs.getUnlockStart(d)) { AppPrefs.setUnlockStart(d, it); again() }
-                    2 -> pickTime(AppPrefs.getUnlockEnd(d)) { AppPrefs.setUnlockEnd(d, it); again() }
+                    0 -> { AppPrefs.setUnlockDayEnabled(d, !on); com.fitnnes.gym.unlock.UnlockScheduler.schedule(requireContext()); again() }
+                    1 -> pickTime(AppPrefs.getUnlockStart(d)) { AppPrefs.setUnlockStart(d, it); com.fitnnes.gym.unlock.UnlockScheduler.schedule(requireContext()); again() }
+                    2 -> pickTime(AppPrefs.getUnlockEnd(d)) { AppPrefs.setUnlockEnd(d, it); com.fitnnes.gym.unlock.UnlockScheduler.schedule(requireContext()); again() }
                     3 -> androidx.appcompat.app.AlertDialog.Builder(requireContext())
                         .setItems(unlockExercises.map { it.second }.toTypedArray()) { _, w ->
                             AppPrefs.setUnlockExerciseForDay(d, unlockExercises[w].first); again()

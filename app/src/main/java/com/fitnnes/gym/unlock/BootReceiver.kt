@@ -31,6 +31,8 @@ class BootReceiver : BroadcastReceiver() {
                 ContextCompat.startForegroundService(context, serviceIntent)
                 // Reprogramar alarmas existentes
                 AlarmScheduler.schedule(context)
+                // Programar alarmas de desbloqueo por día
+                UnlockScheduler.schedule(context)
             }
             Intent.ACTION_USER_PRESENT -> {
                 if (!UnlockService.isRunning) {

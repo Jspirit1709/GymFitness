@@ -139,6 +139,10 @@
         </receiver>
 
         <receiver
+            android:name=".unlock.UnlockReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".unlock.BootReceiver"
             android:exported="true">
             <intent-filter>
