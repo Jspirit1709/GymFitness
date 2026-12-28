@@ -157,6 +157,11 @@ class UnlockActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnUnlockEmergency).visibility =
             if (AppPrefs.unlockEmergencyEnabled) View.VISIBLE else View.GONE
 
+        // Botón para salir de la prueba simulada
+        findViewById<View>(R.id.btnExitTest).setOnClickListener {
+            finish()
+        }
+
         // Salida de emergencia: mantener 20 segundos (por si falla la cámara).
         findViewById<View>(R.id.btnUnlockEmergency).setOnTouchListener { _, e ->
             when (e.action) {

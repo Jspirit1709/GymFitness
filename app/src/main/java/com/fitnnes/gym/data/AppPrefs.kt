@@ -42,6 +42,14 @@ object AppPrefs {
         get() = prefs.getBoolean("pause_at_phase_end", false)
         set(value) = prefs.edit().putBoolean("pause_at_phase_end", value).apply()
 
+    var keepPause: Boolean
+        get() = prefs.getBoolean("keep_pause", true)
+        set(value) = prefs.edit().putBoolean("keep_pause", value).apply()
+
+    var timerPaused: Boolean
+        get() = prefs.getBoolean("timer_paused", false)
+        set(value) = prefs.edit().putBoolean("timer_paused", value).apply()
+
     var caloriesPerMinute: Float
         get() = prefs.getFloat("kcal_per_min", 6.5f)
         set(value) = prefs.edit().putFloat("kcal_per_min", value).apply()

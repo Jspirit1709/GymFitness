@@ -29,7 +29,12 @@ object UnlockSchedule {
         return null
     }
 
-    fun time(minutes: Int): String = String.format(Locale.US, "%02d:%02d", minutes / 60, minutes % 60)
+    fun time(minutes: Int): String {
+        val h = minutes / 60
+        val hour = if (h % 12 == 0) 12 else h % 12
+        val suffix = if (h < 12) "a. m." else "p. m."
+        return String.format(Locale.US, "%d:%02d %s", hour, minutes % 60, suffix)
+    }
 
     fun exerciseLabel(name: String, reps: Int): String {
         val one = reps == 1

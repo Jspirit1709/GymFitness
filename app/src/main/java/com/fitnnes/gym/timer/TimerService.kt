@@ -272,12 +272,13 @@ class TimerService : Service() {
         currentPhase = step.phase
         remainingTime = step.duration
         waitingAtPhaseEnd = false
-        isPaused = startPaused
-        isRunning = !startPaused
+        val paused = startPaused || (AppPrefs.keepPause && AppPrefs.timerPaused)
+        isPaused = paused
+        isRunning = !paused
         notifyState()
         announcePhase(step)
         updateNotification(step)
-        if (!startPaused) {
+        if (!paused) {
             startCountDown(step.duration, step.mediaType)
         }
     }
@@ -318,15 +319,6 @@ class TimerService : Service() {
                     // si el bridge falla del todo, la red de seguridad de 3 horas.
                     Log.d(TAG, "Paso YOUTUBE llegó a 00:00, esperando fin real del video")
                     startYoutubeSafetyTimer()
-                } else if (AppPrefs.pauseAtPhaseEnd) {
-                    // Ajuste "Pausar al terminar cada fase": en vez de avanzar solo al
-                    // siguiente ejercicio, nos quedamos pausados en 00:00 y esperamos
-                    // a que el usuario pulse play (resumeTimer) para continuar.
-                    Log.d(TAG, "Fase terminada, pausando (pauseAtPhaseEnd activado)")
-                    isRunning = false
-                    isPaused = true
-                    waitingAtPhaseEnd = true
-                    notifyState()
                 } else {
                     advanceStep()
                 }
@@ -421,12 +413,14 @@ class TimerService : Service() {
             youtubeSafetyTimer?.cancel()
             isPaused = true
             isRunning = false
+            AppPrefs.timerPaused = true
             AppPrefs.flushActive()
             notifyState()
         }
     }
 
     fun resumeTimer() {
+        AppPrefs.timerPaused = false
         // Si la fase ya terminó y quedamos esperando (pauseAtPhaseEnd), el play avanza
         // al siguiente paso en vez de reanudar el mismo.
         if (waitingAtPhaseEnd) {

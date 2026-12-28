@@ -351,7 +351,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switchVibration.isChecked = AppPrefs.vibrationEnabled
         switchVoice.isChecked = AppPrefs.voiceAssistantEnabled
         switchKeepScreenOn.isChecked = AppPrefs.keepScreenOn
-        switchPauseAtPhaseEnd.isChecked = AppPrefs.pauseAtPhaseEnd
+        switchPauseAtPhaseEnd.isChecked = AppPrefs.keepPause
         switchDarkMode.isChecked = AppPrefs.darkModeEnabled
         etCaloriesPerMinute.setText(formatCalories(AppPrefs.caloriesPerMinute))
 
@@ -368,7 +368,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             AppPrefs.keepScreenOn = isChecked
         }
         switchPauseAtPhaseEnd.setOnCheckedChangeListener { _, isChecked ->
-            AppPrefs.pauseAtPhaseEnd = isChecked
+            AppPrefs.keepPause = isChecked
         }
         switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
             AppPrefs.darkModeEnabled = isChecked
@@ -682,7 +682,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     }
 
     private fun pickTime(current: Int, onPick: (Int) -> Unit) {
-        android.app.TimePickerDialog(requireContext(), { _, h, m -> onPick(h * 60 + m) }, current / 60, current % 60, true).show()
+        android.app.TimePickerDialog(requireContext(), { _, h, m -> onPick(h * 60 + m) }, current / 60, current % 60, false).show()
     }
 
     private fun isDeviceAdminActive(ctx: Context): Boolean {
