@@ -691,6 +691,12 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         ) { record ->
             service.recordSetForCurrentExercise(record)
             updateRecordSetButton()
+            if (record.completed) {
+                val restSec = prescription?.restSeconds ?: ex.restTime.takeIf { it > 0 } ?: 90
+                if (restSec > 0) {
+                    service.startRestCountdown(restSec)
+                }
+            }
         }.show()
     }
 

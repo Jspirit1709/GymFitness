@@ -97,6 +97,8 @@ class TimerService : Service() {
     // true cuando el tiempo de la fase terminó y, por el ajuste "Pausar al terminar
     // cada fase", quedamos esperando que el usuario pulse play para avanzar.
     private var waitingAtPhaseEnd = false
+    private var isManualRest = false
+    private var manualRestSeconds = 0
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var sessionStartElapsed = 0
@@ -363,6 +365,12 @@ class TimerService : Service() {
     private fun advanceStep() {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
+        if (isManualRest) {
+            isManualRest = false
+            manualRestSeconds = 0
+            runStep()
+            return
+        }
         planElapsedSeconds += steps.getOrNull(stepIndex)?.duration ?: 0
         stepIndex++
         if (stepIndex < steps.size) {
@@ -432,6 +440,24 @@ class TimerService : Service() {
         val days = plan.safeDays()
         val day = if (currentDayId != null) days.find { it.id == currentDayId } else days.firstOrNull()
         return day?.items?.find { it.exerciseId == ex.id }
+    }
+
+    fun startRestCountdown(seconds: Int) {
+        if (seconds <= 0) return
+        countDownTimer?.cancel()
+        youtubeSafetyTimer?.cancel()
+        isManualRest = true
+        manualRestSeconds = seconds
+        waitingAtPhaseEnd = false
+        currentPhase = TimerPhase.REST
+        remainingTime = seconds
+        isPaused = false
+        isRunning = true
+        val restStep = TimerStep(TimerPhase.REST, seconds, "Descanso entre series")
+        notifyState()
+        announcePhase(restStep)
+        updateNotification(restStep)
+        startCountDown(seconds, MediaType.NONE)
     }
 
     fun getCurrentExercise(): Exercise? = planExercises.getOrNull(currentExerciseIndex)
@@ -614,9 +640,9 @@ class TimerService : Service() {
 
         return TimerState(
             phase = currentPhase,
-            stepLabel = step?.label ?: "",
+            stepLabel = if (isManualRest) "Descanso entre series" else (step?.label ?: ""),
             currentTime = remainingTime,
-            totalTime = step?.duration ?: 0,
+            totalTime = if (isManualRest) manualRestSeconds else (step?.duration ?: 0),
             currentRound = currentRound,
             totalRounds = totalRounds,
             currentExerciseName = ex?.name ?: "",
