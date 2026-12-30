@@ -86,10 +86,6 @@ class MainActivity : AppCompatActivity() {
         if (AppPrefs.alarmPrecommitment.isNotBlank()) {
             Toast.makeText(this, AppPrefs.alarmPrecommitment, Toast.LENGTH_LONG).show()
         }
-        if (AppPrefs.alarmKiosk) {
-            runCatching { startLockTask() }
-                .onFailure { Log.w("MainActivity", "No se pudo fijar la pantalla", it) }
-        }
         // Mantiene la alarma armada aunque la app se haya abierto a mano.
         AlarmScheduler.schedule(this)
     }

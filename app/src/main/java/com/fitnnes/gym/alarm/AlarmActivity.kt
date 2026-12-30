@@ -112,13 +112,6 @@ class AlarmActivity : AppCompatActivity() {
             }
         }
 
-        // Modo kiosco: pide confirmación la primera vez (startLockTask sin
-        // device owner muestra un diálogo del sistema; si se acepta, queda fijada).
-        if (AppPrefs.alarmKiosk) {
-            runCatching { startLockTask() }
-                .onFailure { Log.w("AlarmActivity", "No se pudo fijar la pantalla", it) }
-        }
-
         // Estado en vivo desde el servicio (movimiento detectado, racha, cierre).
         AlarmService.listener = { motionActive, streak, ringing ->
             runOnUiThread {
