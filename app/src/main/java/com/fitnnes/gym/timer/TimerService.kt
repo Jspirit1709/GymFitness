@@ -124,8 +124,12 @@ class TimerService : Service() {
     // Contador del día: suma 1 s por cada segundo que el entrenamiento está corriendo
     // (sin contar las pausas). Sigue de un ejercicio al siguiente y se guarda por día.
     private val dayHandler = Handler(Looper.getMainLooper())
+    private var waitingSeconds = 0
     private val dayTicker = object : Runnable {
         override fun run() {
+            waitingSeconds = if (waitingAtPhaseEnd) waitingSeconds + 1 else 0
+            val training = (isRunning && !isPaused) || (waitingAtPhaseEnd && waitingSeconds <= 180)
+            if (training && !com.fitnnes.gym.camera.CornerCamera.idle) AppPrefs.addTodayActiveSecond()
             dayHandler.postDelayed(this, 1000L)
         }
     }
@@ -499,7 +503,7 @@ class TimerService : Service() {
         }
     }
 
-    private fun logSession() {
+    private fun logSession(partial: Boolean = false) {
         val ex = getCurrentExercise() ?: return
         val duration = planElapsedSeconds - sessionStartElapsed
         val doneSets = completedSetSteps.mapNotNull { index ->
@@ -518,8 +522,15 @@ class TimerService : Service() {
                 calories = ((duration / 60.0) * AppPrefs.caloriesPerMinute).toInt(),
                 sets = recordedSets,
                 planId = exercisePlan?.id
-            )
+            ),
+            updateProgression = !partial
         )
+    }
+
+    private fun logPartialSession() {
+        if (steps.isEmpty() || currentPhase == TimerPhase.IDLE || currentPhase == TimerPhase.FINISHED) return
+        if (!isManualRest) planElapsedSeconds += ((steps.getOrNull(stepIndex)?.duration ?: 0) - remainingTime).coerceAtLeast(0)
+        if (planElapsedSeconds - sessionStartElapsed >= 10 || completedSetSteps.isNotEmpty()) logSession(partial = true)
     }
 
     fun recordSetForCurrentExercise(record: com.fitnnes.gym.data.SetRecord) {
@@ -663,6 +674,7 @@ class TimerService : Service() {
     /** Salta al ejercicio anterior del plan. El contador sigue corriendo al cambiar de ejercicio. */
     fun previousExercise(startPaused: Boolean = false) {
         if (currentExerciseIndex > 0) {
+            logPartialSession()
             countDownTimer?.cancel()
             youtubeSafetyTimer?.cancel()
             currentExerciseIndex--
@@ -676,6 +688,7 @@ class TimerService : Service() {
     /** Salta al siguiente ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
     fun nextExercise(startPaused: Boolean = false) {
         if (pendingSets() > 0) return
+        logPartialSession()
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         if (currentExerciseIndex < planExercises.size - 1) {
@@ -689,6 +702,7 @@ class TimerService : Service() {
 
     /** Salta al primer ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
     fun skipToFirstExercise(startPaused: Boolean = false) {
+        if (currentExerciseIndex > 0) logPartialSession()
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         currentExerciseIndex = 0
@@ -706,6 +720,7 @@ class TimerService : Service() {
     }
 
     fun stopTimer() {
+        logPartialSession()
         AppPrefs.flushActive()
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()

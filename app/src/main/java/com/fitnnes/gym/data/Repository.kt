@@ -117,9 +117,10 @@ object Repository {
 
     // ---------- Sesiones / historial ----------
 
-    fun addSession(session: WorkoutSession) {
+    fun addSession(session: WorkoutSession, updateProgression: Boolean = true) {
         sessions.add(0, session)
         saveSessions()
+        if (!updateProgression) return
 
         val completedSets = session.sets.filter { it.completed }
         if (completedSets.isNotEmpty() && session.exerciseId.isNotBlank()) {

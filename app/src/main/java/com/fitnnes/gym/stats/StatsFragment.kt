@@ -171,7 +171,7 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         tvStatTotal.text = TimeFormat.readable(totalSeconds)
 
         val activeSeconds = sessions.sumOf { session ->
-            Repository.getExercise(session.exerciseId)?.let { activeSecondsFor(it) } ?: session.durationSeconds
+            Repository.getExercise(session.exerciseId)?.let { minOf(activeSecondsFor(it), session.durationSeconds) } ?: session.durationSeconds
         }
         tvStatActive.text = TimeFormat.readable(activeSeconds)
 

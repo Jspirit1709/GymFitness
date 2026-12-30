@@ -97,8 +97,6 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private val dayUiHandler = Handler(Looper.getMainLooper())
     private val dayUiRefresh = object : Runnable {
         override fun run() {
-            // Cuenta solo mientras estás dentro del ejercicio y (si se pide) moviéndote.
-            if (!CornerCamera.idle) AppPrefs.addTodayActiveSecond()
             refreshDayTimer()
             dayUiHandler.postDelayed(this, 1000L)
         }
