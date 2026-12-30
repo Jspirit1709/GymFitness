@@ -45,6 +45,7 @@ class IntervalAdapter(
         private val dot = itemView.findViewById<View>(R.id.viewPhaseDot)
         private val btnMenu = itemView.findViewById<ImageButton>(R.id.btnIntervalMenu)
         private val ivMediaBadge = itemView.findViewById<ImageView>(R.id.ivIntervalMediaBadge)
+        private val btnEdit = itemView.findViewById<TextView>(R.id.btnEdit)
 
         fun bind(interval: CustomInterval, position: Int) {
             tvName.text = interval.name.ifBlank { "Intervalo" }
@@ -64,15 +65,13 @@ class IntervalAdapter(
             }
             dot.backgroundTintList = ContextCompat.getColorStateList(itemView.context, colorRes)
 
-            itemView.setOnClickListener { onEdit(position, interval) }
+            btnEdit.setOnClickListener { onEdit(position, interval) }
             btnMenu.setOnClickListener { anchor ->
                 val popup = PopupMenu(anchor.context, anchor)
-                popup.menu.add(0, 1, 0, "Editar")
-                popup.menu.add(0, 2, 1, anchor.context.getString(R.string.delete))
+                popup.menu.add(0, 1, 0, anchor.context.getString(R.string.delete))
                 popup.setOnMenuItemClickListener { item ->
                     when (item.itemId) {
-                        1 -> onEdit(position, interval)
-                        2 -> onDelete(position)
+                        1 -> onDelete(position)
                     }
                     true
                 }

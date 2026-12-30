@@ -239,10 +239,10 @@ class CreatePlanActivity : AppCompatActivity() {
             }
         }
 
-        val etSets = addField("Series", item.sets.toString())
+        val etSets = addField("Cantidad", item.sets.toString())
         val etReps = addField("Repeticiones objetivo", item.targetReps.toString())
         val etWeight = addField("Peso objetivo (kg)", formatWeight(item.targetWeight), decimal = true)
-        val etRest = addField("Descanso entre series (seg)", item.restSeconds.toString())
+        val etRest = addField("Descanso (seg)", item.restSeconds.toString())
 
         AlertDialog.Builder(this)
             .setTitle(exercise.name)

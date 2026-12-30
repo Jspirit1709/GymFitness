@@ -257,12 +257,21 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:gravity="center"
                 android:orientation="vertical">
 
-                <include layout="@layout/field_number" android:id="@+id/fieldPrepare" />
-                <include layout="@layout/field_number" android:id="@+id/fieldWork" />
-                <include layout="@layout/field_number" android:id="@+id/fieldRest" />
-                <include layout="@layout/field_number" android:id="@+id/fieldIterations" />
+                <GridLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:columnCount="2"
+                    android:orientation="horizontal">
+
+                    <include layout="@layout/field_number" android:id="@+id/fieldPrepare" />
+                    <include layout="@layout/field_number" android:id="@+id/fieldWork" />
+                    <include layout="@layout/field_number" android:id="@+id/fieldRest" />
+                    <include layout="@layout/field_number" android:id="@+id/fieldIterations" />
+                </GridLayout>
+
                 <include layout="@layout/field_number" android:id="@+id/fieldCooldown" />
             </LinearLayout>
 
