@@ -114,6 +114,7 @@ class TimerService : Service() {
         private const val TAG = "TimerService"
         const val EXTRA_EXERCISE_ID = "EXTRA_EXERCISE_ID"
         const val EXTRA_EXERCISE_PLAN_ID = "EXTRA_EXERCISE_PLAN_ID"
+        const val EXTRA_PLAN_DAY_ID = "EXTRA_PLAN_DAY_ID"
         const val EXTRA_BUNDLE = "EXTRA_BUNDLE"
 
         // Red de seguridad MUY generosa para intervalos con video de YouTube: nunca
@@ -136,10 +137,11 @@ class TimerService : Service() {
             }
         }
 
-        fun startWithPlan(context: Context, planId: String): Intent {
+        fun startWithPlan(context: Context, planId: String, dayId: String? = null): Intent {
             return Intent(context, TimerService::class.java).apply {
                 val bundle = Bundle()
                 bundle.putString(EXTRA_EXERCISE_PLAN_ID, planId)
+                if (dayId != null) bundle.putString(EXTRA_PLAN_DAY_ID, dayId)
                 putExtra(EXTRA_BUNDLE, bundle)
             }
         }
@@ -171,8 +173,9 @@ class TimerService : Service() {
             }
             bundle.getString(EXTRA_EXERCISE_PLAN_ID)?.let { id ->
                 val plan = Repository.getPlan(id)
+                val dayId = bundle.getString(EXTRA_PLAN_DAY_ID)
                 if (plan != null) {
-                    startTimerWithPlan(plan)
+                    startTimerWithPlan(plan, dayId)
                 } else {
                     Log.e(TAG, "No se encontró el plan id=$id en el Repository")
                     stopSelf()
@@ -194,9 +197,9 @@ class TimerService : Service() {
         loadCurrentExercise()
     }
 
-    fun startTimerWithPlan(plan: ExercisePlan) {
+    fun startTimerWithPlan(plan: ExercisePlan, dayId: String? = null) {
         exercisePlan = plan
-        planExercises = Repository.getExercisesForPlan(plan)
+        planExercises = Repository.getExercisesForPlanDay(plan, dayId)
         currentExerciseIndex = 0
         planElapsedSeconds = 0
         loadCurrentExercise()

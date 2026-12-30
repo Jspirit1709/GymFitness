@@ -42,11 +42,16 @@ class PlanAdapter(
 
         fun bind(plan: ExercisePlan) {
             val exercises = Repository.getExercisesForPlan(plan)
+            val days = plan.safeDays()
             tvName.text = plan.name
-            tvSummary.text = if (exercises.isEmpty()) {
-                "Sin ejercicios"
-            } else {
-                exercises.joinToString(", ") { it.name }
+            tvSummary.text = when {
+                days.size > 1 -> "${days.size} días · ${days.joinToString(", ") { it.name }}"
+                days.size == 1 -> {
+                    val d = days.first()
+                    "${d.name}: ${d.items.size} ejercicios (${exercises.joinToString(", ") { it.name }})"
+                }
+                exercises.isEmpty() -> "Sin ejercicios"
+                else -> exercises.joinToString(", ") { it.name }
             }
             val totalSeconds = exercises.sumOf { it.getTotalTime() }
             tvTotal.text = "➤ ${TimeFormat.mmss(totalSeconds)}"

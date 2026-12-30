@@ -64,7 +64,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
         rvExercises.adapter = exerciseAdapter
 
         planAdapter = PlanAdapter(
-            onClick = { plan -> startActivity(TimerActivity.startWithPlan(requireContext(), plan.id)) },
+            onClick = { plan -> onPlanClicked(plan) },
             onEditClick = { plan ->
                 startActivity(CreatePlanActivity.editIntent(requireContext(), plan.id))
             }
@@ -156,6 +156,37 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
         chip.setTextColor(
             ContextCompat.getColor(requireContext(), if (selected) R.color.white else R.color.text_secondary)
         )
+    }
+
+    private fun onPlanClicked(plan: ExercisePlan) {
+        val days = plan.safeDays()
+        if (days.size > 1) {
+            val labels = days.map { day ->
+                val details = (day.items ?: emptyList()).mapNotNull { item ->
+                    val exName = Repository.getExercise(item.exerciseId)?.name ?: return@mapNotNull null
+                    val w = if (item.targetWeight > 0f) " · ${item.targetWeight}kg" else ""
+                    "$exName (${item.sets}x${item.targetReps}$w)"
+                }
+                if (details.isEmpty()) "${day.name} (sin ejercicios)"
+                else "${day.name}\n${details.joinToString(", ")}"
+            }.toTypedArray()
+
+            android.app.AlertDialog.Builder(requireContext())
+                .setTitle(plan.name)
+                .setItems(labels) { _, which ->
+                    val day = days[which]
+                    startActivity(TimerActivity.startWithPlan(requireContext(), plan.id, day.id))
+                }
+                .setNeutralButton("Editar rutina") { _, _ ->
+                    startActivity(CreatePlanActivity.editIntent(requireContext(), plan.id))
+                }
+                .setNegativeButton(getString(R.string.cancel), null)
+                .show()
+        } else if (days.size == 1) {
+            startActivity(TimerActivity.startWithPlan(requireContext(), plan.id, days.first().id))
+        } else {
+            startActivity(TimerActivity.startWithPlan(requireContext(), plan.id))
+        }
     }
 
     private fun refreshAll(rvExercises: RecyclerView, rvPlans: RecyclerView, tvEmpty: TextView) {

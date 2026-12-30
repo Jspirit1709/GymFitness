@@ -123,10 +123,11 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
             }
         }
 
-        fun startWithPlan(context: Context, planId: String): Intent {
+        fun startWithPlan(context: Context, planId: String, dayId: String? = null): Intent {
             return Intent(context, TimerActivity::class.java).apply {
                 val bundle = Bundle()
                 bundle.putString(TimerService.EXTRA_EXERCISE_PLAN_ID, planId)
+                if (dayId != null) bundle.putString(TimerService.EXTRA_PLAN_DAY_ID, dayId)
                 putExtra(TimerService.EXTRA_BUNDLE, bundle)
             }
         }
@@ -269,8 +270,9 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         val bundle = intent.getBundleExtra(TimerService.EXTRA_BUNDLE)
         val exerciseId = bundle?.getString(TimerService.EXTRA_EXERCISE_ID)
         val planId = bundle?.getString(TimerService.EXTRA_EXERCISE_PLAN_ID)
+        val dayId = bundle?.getString(TimerService.EXTRA_PLAN_DAY_ID)
         val serviceIntent = when {
-            planId != null -> TimerService.startWithPlan(this, planId)
+            planId != null -> TimerService.startWithPlan(this, planId, dayId)
             exerciseId != null -> TimerService.startWithExercise(this, exerciseId)
             else -> return
         }

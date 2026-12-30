@@ -58,7 +58,14 @@ object Repository {
 
     fun deleteExercise(id: String) {
         exercises.removeAll { it.id == id }
-        plans.forEach { plan -> plan.exerciseIds = plan.exerciseIds.filterNot { it == id } }
+        plans.forEach { plan ->
+            plan.exerciseIds = plan.exerciseIds.filterNot { it == id }
+            if (plan.safeDays().isNotEmpty()) {
+                plan.days = plan.safeDays().map { day ->
+                    day.copy(items = (day.items ?: emptyList()).filterNot { it.exerciseId == id })
+                }
+            }
+        }
         saveExercises()
         savePlans()
     }
@@ -92,7 +99,16 @@ object Repository {
     }
 
     fun getExercisesForPlan(plan: ExercisePlan): List<Exercise> {
-        return plan.exerciseIds.mapNotNull { id -> exercises.find { it.id == id } }
+        return plan.allExerciseIds().mapNotNull { id -> exercises.find { it.id == id } }
+    }
+
+    fun getExercisesForPlanDay(plan: ExercisePlan, dayId: String?): List<Exercise> {
+        val day = if (dayId != null) plan.safeDays().find { it.id == dayId } else null
+        return if (day != null) {
+            (day.items ?: emptyList()).mapNotNull { item -> exercises.find { it.id == item.exerciseId } }
+        } else {
+            getExercisesForPlan(plan)
+        }
     }
 
     // ---------- Sesiones / historial ----------

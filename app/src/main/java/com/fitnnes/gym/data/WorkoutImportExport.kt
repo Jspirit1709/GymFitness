@@ -44,11 +44,26 @@ data class ImportExerciseDto(
     val createdAt: Long? = null
 )
 
+data class ImportProgramExerciseItemDto(
+    val exerciseId: String = "",
+    val sets: Int = 3,
+    val targetReps: Int = 10,
+    val targetWeight: Float = 0f,
+    val restSeconds: Int = 90
+)
+
+data class ImportProgramDayDto(
+    val id: String? = null,
+    val name: String? = null,
+    val items: List<ImportProgramExerciseItemDto>? = null
+)
+
 data class ImportPlanDto(
     val id: String? = null,
     val name: String? = null,
     val exerciseIds: List<String>? = null,
-    val createdAt: Long? = null
+    val createdAt: Long? = null,
+    val days: List<ImportProgramDayDto>? = null
 )
 
 data class ImportSessionDto(
@@ -148,11 +163,27 @@ object WorkoutImportExport {
         val mediaMap = (root?.media ?: emptyList()).associateBy { it.id }
         val exercises = (root?.exercises ?: emptyList()).map { dto -> dto.toExercise(mediaMap) }
         val plans = (root?.plans ?: emptyList()).map { p ->
+            val days = (p.days ?: emptyList()).map { d ->
+                com.fitnnes.gym.workoutdomain.ProgramDay(
+                    id = d.id ?: UUID.randomUUID().toString(),
+                    name = d.name ?: "Día",
+                    items = (d.items ?: emptyList()).map { it ->
+                        com.fitnnes.gym.workoutdomain.ProgramExerciseItem(
+                            exerciseId = it.exerciseId,
+                            sets = it.sets,
+                            targetReps = it.targetReps,
+                            targetWeight = it.targetWeight,
+                            restSeconds = it.restSeconds
+                        )
+                    }
+                )
+            }
             ExercisePlan(
                 id = p.id ?: UUID.randomUUID().toString(),
                 name = p.name ?: "Plan",
                 exerciseIds = p.exerciseIds ?: emptyList(),
-                createdAt = p.createdAt ?: System.currentTimeMillis()
+                createdAt = p.createdAt ?: System.currentTimeMillis(),
+                days = days
             )
         }
         val sessions = (root?.sessions ?: emptyList()).mapNotNull { s ->
@@ -231,7 +262,27 @@ object WorkoutImportExport {
                 exercises = dtoList,
                 media = mediaList.ifEmpty { null },
                 plans = plans.map {
-                    ImportPlanDto(id = it.id, name = it.name, exerciseIds = it.exerciseIds, createdAt = it.createdAt)
+                    ImportPlanDto(
+                        id = it.id,
+                        name = it.name,
+                        exerciseIds = it.exerciseIds,
+                        createdAt = it.createdAt,
+                        days = it.safeDays().map { d ->
+                            ImportProgramDayDto(
+                                id = d.id,
+                                name = d.name,
+                                items = (d.items ?: emptyList()).map { item ->
+                                    ImportProgramExerciseItemDto(
+                                        exerciseId = item.exerciseId,
+                                        sets = item.sets,
+                                        targetReps = item.targetReps,
+                                        targetWeight = item.targetWeight,
+                                        restSeconds = item.restSeconds
+                                    )
+                                }
+                            )
+                        }.ifEmpty { null }
+                    )
                 },
                 sessions = sessions.map {
                     ImportSessionDto(

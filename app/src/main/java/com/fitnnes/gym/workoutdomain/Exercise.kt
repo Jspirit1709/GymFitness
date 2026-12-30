@@ -82,9 +82,41 @@ data class Exercise(
 }
 
 @Parcelize
+data class ProgramExerciseItem(
+    var exerciseId: String,
+    var sets: Int = 3,
+    var targetReps: Int = 10,
+    var targetWeight: Float = 0f,
+    var restSeconds: Int = 90
+) : Parcelable
+
+@Parcelize
+data class ProgramDay(
+    var id: String = UUID.randomUUID().toString(),
+    var name: String = "Día 1",
+    var items: List<ProgramExerciseItem> = emptyList()
+) : Parcelable
+
+@Parcelize
 data class ExercisePlan(
     var id: String = UUID.randomUUID().toString(),
     var name: String = "My Plan",
     var exerciseIds: List<String> = emptyList(),
-    var createdAt: Long = System.currentTimeMillis()
-) : Parcelable
+    var createdAt: Long = System.currentTimeMillis(),
+    var days: List<ProgramDay> = emptyList()
+) : Parcelable {
+
+    @Suppress("USELESS_ELVIS")
+    fun safeDays(): List<ProgramDay> = days ?: emptyList()
+
+    fun isStructured(): Boolean = safeDays().isNotEmpty()
+
+    fun allExerciseIds(): List<String> {
+        val d = safeDays()
+        return if (d.isNotEmpty()) {
+            d.flatMap { day -> (day.items ?: emptyList()).map { it.exerciseId } }.distinct()
+        } else {
+            exerciseIds ?: emptyList()
+        }
+    }
+}
