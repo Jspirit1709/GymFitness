@@ -66,6 +66,12 @@ class SetRecordDialog(
                 val reps = etReps.text.toString().toIntOrNull() ?: 0
                 onConfirm(SetRecord(setNumber, weight, reps, true))
             }
+            .setNeutralButton("Discos") { _, _ ->
+                val w = etWeight.text.toString().toFloatOrNull() ?: suggestedWeight
+                PlateCalculatorDialog(context, w) { applied ->
+                    SetRecordDialog(context, setNumber, applied, etReps.text.toString().toIntOrNull() ?: suggestedReps, onConfirm).show()
+                }.show()
+            }
             .setNegativeButton("Omitir") { _, _ ->
                 onConfirm(SetRecord(setNumber, 0f, 0, false))
             }

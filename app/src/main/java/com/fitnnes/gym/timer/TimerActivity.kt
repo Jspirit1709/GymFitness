@@ -176,8 +176,18 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         btnStop = findViewById(R.id.btnStop)
         btnRecordSet = findViewById(R.id.btnRecordSet)
         btnRecordSet.setOnClickListener { openSetRecordOverlay() }
+        btnRecordSet.setOnLongClickListener {
+            val w = timerService?.getCurrentPlanPrescription()?.targetWeight ?: 60f
+            PlateCalculatorDialog(this, w).show()
+            true
+        }
         btnRecordSet = findViewById(R.id.btnRecordSet)
         btnRecordSet.setOnClickListener { openSetRecordOverlay() }
+        btnRecordSet.setOnLongClickListener {
+            val w = timerService?.getCurrentPlanPrescription()?.targetWeight ?: 60f
+            PlateCalculatorDialog(this, w).show()
+            true
+        }
         progressBar = findViewById(R.id.progressBar)
         ivPhaseIcon = findViewById(R.id.ivPhaseIcon)
         mediaContainer = findViewById(R.id.mediaContainer)
