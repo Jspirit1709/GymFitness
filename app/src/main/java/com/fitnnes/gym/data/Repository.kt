@@ -17,6 +17,8 @@ object Repository {
     private const val KEY_EXERCISES = "exercises"
     private const val KEY_PLANS = "plans"
     private const val KEY_SESSIONS = "sessions"
+    private const val KEY_PROGRESS = "progress"
+    private const val KEY_PROGRESSION_CONFIG = "progression_config"
     private const val KEY_DEFAULTS_PURGED = "defaults_purged"
 
     private lateinit var prefs: SharedPreferences
@@ -25,6 +27,8 @@ object Repository {
     private val exercises = mutableListOf<Exercise>()
     private val plans = mutableListOf<ExercisePlan>()
     private val sessions = mutableListOf<WorkoutSession>()
+    private val progressMap = mutableMapOf<String, ExerciseProgress>()
+    private val progressionConfigs = mutableMapOf<String, ProgressionConfig>()
 
     private var initialized = false
 
@@ -34,6 +38,8 @@ object Repository {
         loadExercises()
         loadPlans()
         loadSessions()
+        loadProgress()
+        loadProgressionConfigs()
         purgeSeededDefaultsOnce()
         initialized = true
     }
@@ -103,6 +109,33 @@ object Repository {
         return sessions.filter { it.dateMillis >= cutoff }
     }
 
+    // ---------- Progreso de ejercicios (integración Liftosaur) ----------
+
+    fun getProgress(exerciseId: String): ExerciseProgress? = progressMap[exerciseId]
+
+    fun updateProgress(progress: ExerciseProgress) {
+        progressMap[progress.exerciseId] = progress
+        saveProgress()
+    }
+
+    fun getProgressionConfig(exerciseId: String): ProgressionConfig {
+        return progressionConfigs.getOrPut(exerciseId) {
+            ProgressionConfig(exerciseId = exerciseId)
+        }
+    }
+
+    fun setProgressionConfig(config: ProgressionConfig) {
+        progressionConfigs[config.exerciseId] = config
+        saveProgressionConfigs()
+    }
+
+    fun getSessionsForExercise(exerciseId: String): List<WorkoutSession> {
+        return sessions.filter { it.exerciseId == exerciseId }
+            .sortedByDescending { it.dateMillis }
+    }
+
+    // ---------- Persistencia extendida ----------
+
     // ---------- Importación / exportación ----------
 
     /** Qué se importó, para mostrarlo al usuario. */
@@ -122,7 +155,7 @@ object Repository {
      * Lanza excepción si el JSON es inválido.
      */
     fun importWorkoutsJson(json: String): ImportSummary {
-        val parsed = WorkoutImportExport.parseBackup(json)
+        val parsed = WorkoutImportExport.parseBackup(json, progressMap, progressionConfigs)
 
         if (!parsed.isFullBackup) {
             if (parsed.exercises.isEmpty()) return ImportSummary(0, 0, 0, 0, 0)
@@ -158,6 +191,18 @@ object Repository {
 
         // Ajustes
         val restored = AppPrefs.restore(parsed.settings)
+
+        // Progreso de ejercicios (integración Liftosaur)
+        for ((id, progress) in parsed.progress) {
+            progressMap[id] = progress
+        }
+        saveProgress()
+
+        // Configuración de carga progresiva
+        for ((id, config) in parsed.progressionConfigs) {
+            progressionConfigs[id] = config
+        }
+        saveProgressionConfigs()
 
         return ImportSummary(parsed.exercises.size, parsed.plans.size, newSessions.size, newDays, restored)
     }
@@ -205,7 +250,9 @@ object Repository {
             plans = plans,
             sessions = sessions,
             manualDays = ManualWorkoutDays.getAll(),
-            settings = AppPrefs.snapshot()
+            settings = AppPrefs.snapshot(),
+            progress = progressMap,
+            progressionConfigs = progressionConfigs
         )
     }
 
@@ -247,6 +294,30 @@ object Repository {
         // conservamos como máximo 500 sesiones para no crecer indefinidamente
         while (sessions.size > 500) sessions.removeAt(sessions.size - 1)
         prefs.edit().putString(KEY_SESSIONS, gson.toJson(sessions)).apply()
+    }
+
+    private fun loadProgress() {
+        val json = prefs.getString(KEY_PROGRESS, null) ?: return
+        val type = object : TypeToken<Map<String, ExerciseProgress>>() {}.type
+        runCatching { gson.fromJson<Map<String, ExerciseProgress>>(json, type) }.getOrNull()?.let {
+            progressMap.clear(); progressMap.putAll(it)
+        }
+    }
+
+    private fun saveProgress() {
+        prefs.edit().putString(KEY_PROGRESS, gson.toJson(progressMap)).apply()
+    }
+
+    private fun loadProgressionConfigs() {
+        val json = prefs.getString(KEY_PROGRESSION_CONFIG, null) ?: return
+        val type = object : TypeToken<Map<String, ProgressionConfig>>() {}.type
+        runCatching { gson.fromJson<Map<String, ProgressionConfig>>(json, type) }.getOrNull()?.let {
+            progressionConfigs.clear(); progressionConfigs.putAll(it)
+        }
+    }
+
+    private fun saveProgressionConfigs() {
+        prefs.edit().putString(KEY_PROGRESSION_CONFIG, gson.toJson(progressionConfigs)).apply()
     }
 
     /**
