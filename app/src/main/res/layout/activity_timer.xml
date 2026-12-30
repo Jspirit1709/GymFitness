@@ -305,6 +305,19 @@
                 android:visibility="gone"
                 app:tint="@color/white" />
 
+            <TextView
+                android:id="@+id/btnRecordSet"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/bg_circle_dark"
+                android:gravity="center"
+                android:paddingHorizontal="14dp"
+                android:text="+ Serie"
+                android:textColor="@color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
             <View
                 android:layout_width="0dp"
                 android:layout_height="1dp"

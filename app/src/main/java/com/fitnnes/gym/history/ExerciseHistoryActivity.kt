@@ -87,7 +87,9 @@ class SessionAdapter(
             .format(java.util.Date(session.dateMillis))
 
         holder.tvDate.text = date
-        holder.tvDuration.text = "${session.durationSeconds}s"
+        val volume = session.sets.filter { it.completed }.sumOf { (it.weight * it.reps).toDouble() }
+        val volumePart = if (volume > 0.0) " · Vol: ${volume.toInt()}kg" else ""
+        holder.tvDuration.text = "${com.fitnnes.gym.util.TimeFormat.readable(session.durationSeconds)} · ${session.calories}kcal$volumePart"
 
         val setsText = if (session.sets.isEmpty()) {
             "Sin series registradas"

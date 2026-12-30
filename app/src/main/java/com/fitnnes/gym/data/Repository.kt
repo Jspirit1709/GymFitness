@@ -116,6 +116,23 @@ object Repository {
     fun addSession(session: WorkoutSession) {
         sessions.add(0, session)
         saveSessions()
+
+        val completedSets = session.sets.filter { it.completed }
+        if (completedSets.isNotEmpty() && session.exerciseId.isNotBlank()) {
+            val prev = progressMap[session.exerciseId] ?: ExerciseProgress(exerciseId = session.exerciseId)
+            val bestSet = completedSets.maxByOrNull { it.weight * it.reps } ?: completedSets.last()
+            val maxWeight = completedSets.maxOf { it.weight }
+            val maxReps = completedSets.maxOf { it.reps }
+            updateProgress(
+                prev.copy(
+                    lastWeight = bestSet.weight,
+                    lastReps = bestSet.reps,
+                    lastDateMillis = session.dateMillis,
+                    personalRecordWeight = maxOf(prev.personalRecordWeight, maxWeight),
+                    personalRecordReps = maxOf(prev.personalRecordReps, maxReps)
+                )
+            )
+        }
     }
 
     fun getSessions(): List<WorkoutSession> = sessions.sortedByDescending { it.dateMillis }

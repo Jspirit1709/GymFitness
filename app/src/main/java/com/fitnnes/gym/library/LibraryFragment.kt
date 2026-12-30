@@ -52,6 +52,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
 
         exerciseAdapter = ExerciseAdapter(
             onClick = { exercise -> startActivity(TimerActivity.startWithExercise(requireContext(), exercise.id)) },
+            onLongClick = { exercise -> showExerciseOptionsOverlay(exercise) },
             onFavouriteClick = { exercise ->
                 Repository.toggleFavourite(exercise.id)
                 refreshExercises(rvExercises, tvEmpty)
@@ -156,6 +157,23 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
         chip.setTextColor(
             ContextCompat.getColor(requireContext(), if (selected) R.color.white else R.color.text_secondary)
         )
+    }
+
+    private fun showExerciseOptionsOverlay(exercise: Exercise) {
+        val options = arrayOf("Entrenar ahora", "Ver historial y PRs", "Editar ejercicio")
+        android.app.AlertDialog.Builder(requireContext())
+            .setTitle(exercise.name)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> startActivity(TimerActivity.startWithExercise(requireContext(), exercise.id))
+                    1 -> startActivity(
+                        android.content.Intent(requireContext(), com.fitnnes.gym.history.ExerciseHistoryActivity::class.java)
+                            .putExtra("exercise_id", exercise.id)
+                    )
+                    2 -> startActivity(ExerciseEditorActivity.editIntent(requireContext(), exercise.id))
+                }
+            }
+            .show()
     }
 
     private fun onPlanClicked(plan: ExercisePlan) {

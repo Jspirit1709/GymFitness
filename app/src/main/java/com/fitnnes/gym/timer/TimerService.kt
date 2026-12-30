@@ -79,8 +79,10 @@ class TimerService : Service() {
     private var ttsReady = false
 
     private var exercisePlan: ExercisePlan? = null
+    private var currentDayId: String? = null
     private var planExercises: List<Exercise> = emptyList()
     private var currentExerciseIndex = 0
+    private val recordedSetsByExercise = mutableMapOf<String, MutableList<com.fitnnes.gym.data.SetRecord>>()
 
     private var steps: List<TimerStep> = emptyList()
     private var stepIndex = 0
@@ -191,6 +193,8 @@ class TimerService : Service() {
 
     fun startTimerWithExercise(ex: Exercise) {
         exercisePlan = null
+        currentDayId = null
+        recordedSetsByExercise.clear()
         planExercises = listOf(ex)
         currentExerciseIndex = 0
         planElapsedSeconds = 0
@@ -199,6 +203,8 @@ class TimerService : Service() {
 
     fun startTimerWithPlan(plan: ExercisePlan, dayId: String? = null) {
         exercisePlan = plan
+        currentDayId = dayId
+        recordedSetsByExercise.clear()
         planExercises = Repository.getExercisesForPlanDay(plan, dayId)
         currentExerciseIndex = 0
         planElapsedSeconds = 0
@@ -394,16 +400,38 @@ class TimerService : Service() {
     private fun logSession() {
         val ex = getCurrentExercise() ?: return
         val duration = planElapsedSeconds - sessionStartElapsed
-        if (duration <= 0) return
+        val recordedSets = recordedSetsByExercise[ex.id]?.toList() ?: emptyList()
+        if (duration <= 0 && recordedSets.isEmpty()) return
         Repository.addSession(
             WorkoutSession(
                 exerciseId = ex.id,
                 exerciseName = ex.name,
                 tags = ex.tags,
-                durationSeconds = duration,
-                calories = ((duration / 60.0) * AppPrefs.caloriesPerMinute).toInt()
+                durationSeconds = duration.coerceAtLeast(1),
+                calories = ((duration / 60.0) * AppPrefs.caloriesPerMinute).toInt(),
+                sets = recordedSets,
+                planId = exercisePlan?.id
             )
         )
+    }
+
+    fun recordSetForCurrentExercise(record: com.fitnnes.gym.data.SetRecord) {
+        val ex = getCurrentExercise() ?: return
+        val list = recordedSetsByExercise.getOrPut(ex.id) { mutableListOf() }
+        list.add(record)
+    }
+
+    fun getRecordedSetsForCurrentExercise(): List<com.fitnnes.gym.data.SetRecord> {
+        val ex = getCurrentExercise() ?: return emptyList()
+        return recordedSetsByExercise[ex.id]?.toList() ?: emptyList()
+    }
+
+    fun getCurrentPlanPrescription(): com.fitnnes.gym.workoutdomain.ProgramExerciseItem? {
+        val ex = getCurrentExercise() ?: return null
+        val plan = exercisePlan ?: return null
+        val days = plan.safeDays()
+        val day = if (currentDayId != null) days.find { it.id == currentDayId } else days.firstOrNull()
+        return day?.items?.find { it.exerciseId == ex.id }
     }
 
     fun getCurrentExercise(): Exercise? = planExercises.getOrNull(currentExerciseIndex)

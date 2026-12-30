@@ -63,6 +63,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var btnSkipEnd: ImageButton
     private lateinit var btnLock: ImageButton
     private lateinit var btnSound: ImageButton
+    private lateinit var btnRecordSet: TextView
     private lateinit var btnStop: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var ivPhaseIcon: ImageView
@@ -173,6 +174,10 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         btnLock = findViewById(R.id.btnLock)
         btnSound = findViewById(R.id.btnSound)
         btnStop = findViewById(R.id.btnStop)
+        btnRecordSet = findViewById(R.id.btnRecordSet)
+        btnRecordSet.setOnClickListener { openSetRecordOverlay() }
+        btnRecordSet = findViewById(R.id.btnRecordSet)
+        btnRecordSet.setOnClickListener { openSetRecordOverlay() }
         progressBar = findViewById(R.id.progressBar)
         ivPhaseIcon = findViewById(R.id.ivPhaseIcon)
         mediaContainer = findViewById(R.id.mediaContainer)
@@ -316,6 +321,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         currentRepsText = repsText
         tvReps.text = repsText ?: ""
         syncCenterVisibility()
+        updateRecordSetButton()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
         tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
 
@@ -661,6 +667,36 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
 
     private fun refreshDayTimer() {
         tvDayTimer.text = formatDay(AppPrefs.todayActiveSeconds)
+    }
+
+    private fun openSetRecordOverlay() {
+        val service = timerService ?: return
+        val ex = service.getCurrentExercise() ?: return
+        val recorded = service.getRecordedSetsForCurrentExercise()
+        val prescription = service.getCurrentPlanPrescription()
+        val progress = Repository.getProgress(ex.id)
+
+        val suggestedWeight = prescription?.targetWeight?.takeIf { it > 0f }
+            ?: progress?.lastWeight?.takeIf { it > 0f }
+            ?: 0f
+        val suggestedReps = prescription?.targetReps
+            ?: progress?.lastReps?.takeIf { it > 0 }
+            ?: 10
+
+        SetRecordDialog(
+            context = this,
+            setNumber = recorded.size + 1,
+            suggestedWeight = suggestedWeight,
+            suggestedReps = suggestedReps
+        ) { record ->
+            service.recordSetForCurrentExercise(record)
+            updateRecordSetButton()
+        }.show()
+    }
+
+    private fun updateRecordSetButton() {
+        val count = timerService?.getRecordedSetsForCurrentExercise()?.size ?: 0
+        btnRecordSet.text = if (count > 0) "+ Serie ($count)" else "+ Serie"
     }
 
     private fun goToMenu() {

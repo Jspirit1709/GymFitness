@@ -71,7 +71,14 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         calendarWeekHeader = view.findViewById(R.id.calendarWeekHeader)
         calendarGrid = view.findViewById(R.id.calendarGrid)
 
-        statAdapter = StatExerciseAdapter()
+        statAdapter = StatExerciseAdapter { row ->
+            if (row.exerciseId.isNotBlank()) {
+                startActivity(
+                    android.content.Intent(requireContext(), com.fitnnes.gym.history.ExerciseHistoryActivity::class.java)
+                        .putExtra("exercise_id", row.exerciseId)
+                )
+            }
+        }
         rvStatExercises.layoutManager = LinearLayoutManager(requireContext())
         rvStatExercises.adapter = statAdapter
 
@@ -354,6 +361,7 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         val rows = grouped.entries.mapIndexed { index, entry ->
             val list = entry.value
             ExerciseStatRow(
+                exerciseId = list.firstOrNull { it.exerciseId.isNotBlank() }?.exerciseId.orEmpty(),
                 exerciseName = entry.key,
                 count = list.size,
                 totalSeconds = list.sumOf { it.durationSeconds },

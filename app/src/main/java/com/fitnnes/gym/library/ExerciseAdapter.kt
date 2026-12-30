@@ -10,6 +10,7 @@ import com.fitnnes.gym.workoutdomain.Exercise
 class ExerciseAdapter(
     private var items: List<Exercise> = emptyList(),
     private val onClick: (Exercise) -> Unit,
+    private val onLongClick: (Exercise) -> Unit = {},
     private val onFavouriteClick: (Exercise) -> Unit,
     private val onEditClick: (Exercise) -> Unit
 ) : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>() {
@@ -49,6 +50,10 @@ class ExerciseAdapter(
             )
 
             itemView.setOnClickListener { onClick(exercise) }
+            itemView.setOnLongClickListener {
+                onLongClick(exercise)
+                true
+            }
             btnFavourite.setOnClickListener { onFavouriteClick(exercise) }
             btnEdit.setOnClickListener { onEditClick(exercise) }
         }

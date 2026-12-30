@@ -10,6 +10,7 @@ import com.fitnnes.gym.R
 import com.fitnnes.gym.util.TimeFormat
 
 data class ExerciseStatRow(
+    val exerciseId: String,
     val exerciseName: String,
     val count: Int,
     val totalSeconds: Int,
@@ -18,7 +19,8 @@ data class ExerciseStatRow(
 )
 
 class StatExerciseAdapter(
-    private var items: List<ExerciseStatRow> = emptyList()
+    private var items: List<ExerciseStatRow> = emptyList(),
+    private val onClick: (ExerciseStatRow) -> Unit = {}
 ) : RecyclerView.Adapter<StatExerciseAdapter.RowViewHolder>() {
 
     fun submitList(newItems: List<ExerciseStatRow>) {
@@ -49,6 +51,7 @@ class StatExerciseAdapter(
             runCatching {
                 dot.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.parseColor(row.colorHex))
             }
+            itemView.setOnClickListener { onClick(row) }
         }
     }
 }
