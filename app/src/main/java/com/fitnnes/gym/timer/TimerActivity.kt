@@ -254,7 +254,13 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         btnSkipStart.setOnClickListener { if (!controlsLocked && debounceNav()) timerService?.skipToFirstExercise() }
         btnPrevious.setOnClickListener { if (!controlsLocked && debounceNav()) timerService?.previousStep() }
         btnNext.setOnClickListener { if (!controlsLocked && debounceNav()) timerService?.nextStep() }
-        btnSkipEnd.setOnClickListener { if (!controlsLocked && debounceNav()) timerService?.nextExercise() }
+        btnSkipEnd.setOnClickListener {
+            if (!controlsLocked && debounceNav()) {
+                val pending = timerService?.pendingSets() ?: 0
+                if (pending > 0) android.widget.Toast.makeText(this, "Termina tus series: faltan $pending", android.widget.Toast.LENGTH_SHORT).show()
+                else timerService?.nextExercise()
+            }
+        }
         btnStop.setOnClickListener { if (!controlsLocked) { timerService?.stopTimer(); goToMenu() } }
 
         btnLock.setOnClickListener {
@@ -344,8 +350,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         syncCenterVisibility()
         updateRecordSetButton()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
-        tvSet.text = if (state.sets > 0) getString(R.string.set_format, state.currentSet, state.sets)
-            else getString(R.string.set_format, state.stepNumber, state.stepCount)
+        tvSet.text = getString(R.string.set_format, state.exerciseNumber, state.exerciseCount)
 
         // Serie actual, peso, reps y cuántas faltan
         if (state.sets > 0) {
@@ -520,7 +525,8 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
                             mp.setOnCompletionListener {
                             if (mediaIndex != 0) return@setOnCompletionListener
                                 runOnUiThread {
-                                    if (!controlsLocked) timerService?.nextStep()
+                                    val state = timerService?.getTimerState()
+                                    if (!controlsLocked && (state == null || state.sets == 0 || state.phase == TimerPhase.REST)) timerService?.nextStep()
                                 }
                             }
                         }

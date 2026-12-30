@@ -70,7 +70,9 @@ data class TimerState(
     val targetReps: Int = 0,
     val weight: Float? = null,
     val setsDone: Int = 0,
-    val reps: Int = 0
+    val reps: Int = 0,
+    val exerciseNumber: Int = 1,
+    val exerciseCount: Int = 1
 )
 
 interface TimerListener {
@@ -255,13 +257,18 @@ class TimerService : Service() {
         notifyState()
     }
 
+    fun pendingSets(): Int = steps.indices.count {
+        it >= stepIndex && isSetStep(steps[it]) && it !in completedSetSteps
+    }
+
     /** Series, reps, peso y descanso definidos en la rutina del día. */
     private fun buildPlanSteps(ex: Exercise): List<TimerStep>? {
         if (exercisePlan?.isStructured() != true) return null
         val item = getCurrentPlanPrescription() ?: return null
         if (item.sets <= 0) return null
         val base = if (ex.useCustomIntervals) ex.customSequence.firstOrNull { it.phaseType == PhaseType.WORK } else null
-        val list = mutableListOf(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
+        val list = mutableListOf<TimerStep>()
+        if (ex.prepareEnabled) list.add(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
         for (set in 1..item.sets) {
             val step = TimerStep(
                 phase = TimerPhase.WORK,
@@ -288,7 +295,7 @@ class TimerService : Service() {
         buildPlanSteps(ex)?.let { return it }
         val list = mutableListOf<TimerStep>()
         if (ex.useCustomIntervals && ex.customSequence.isNotEmpty()) {
-            list.add(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
+            if (ex.prepareEnabled) list.add(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
             for (round in 1..ex.rounds) {
                 for (interval in ex.customSequence) {
                     val phase = when (interval.phaseType) {
@@ -331,7 +338,7 @@ class TimerService : Service() {
                 }
             }
         } else {
-            if (ex.prepareTime > 0) list.add(TimerStep(TimerPhase.PREPARE, ex.prepareTime, defaultLabel(TimerPhase.PREPARE)))
+            if (ex.prepareEnabled && ex.prepareTime > 0) list.add(TimerStep(TimerPhase.PREPARE, ex.prepareTime, defaultLabel(TimerPhase.PREPARE)))
             for (i in 1..ex.iterations) {
                 list.add(TimerStep(TimerPhase.WORK, ex.workTime, defaultLabel(TimerPhase.WORK)))
                 if (ex.restTime > 0 && i < ex.iterations) {
@@ -668,6 +675,7 @@ class TimerService : Service() {
 
     /** Salta al siguiente ejercicio del plan. El contador sigue corriendo al cambiar de ejercicio. */
     fun nextExercise(startPaused: Boolean = false) {
+        if (pendingSets() > 0) return
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         if (currentExerciseIndex < planExercises.size - 1) {
@@ -776,7 +784,13 @@ class TimerService : Service() {
             targetReps = targetReps,
             weight = weight,
             setsDone = setsDone,
-            reps = editableSetIndex()?.let { actualReps[it] ?: steps[it].targetReps } ?: targetReps
+            reps = editableSetIndex()?.let { actualReps[it] ?: steps[it].targetReps } ?: targetReps,
+            exerciseNumber = steps.take(stepIndex + 1).count {
+                it.phase != TimerPhase.PREPARE && (it.setIndex == 0 || (it.setIndex == 1 && it.phase == TimerPhase.WORK))
+            }.coerceAtLeast(1),
+            exerciseCount = steps.count {
+                it.phase != TimerPhase.PREPARE && (it.setIndex == 0 || (it.setIndex == 1 && it.phase == TimerPhase.WORK))
+            }.coerceAtLeast(1)
         )
     }
 

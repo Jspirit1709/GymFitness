@@ -251,6 +251,15 @@
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchPrepare"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Preparación antes de empezar"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
             <!-- Modo simple -->
             <LinearLayout
                 android:id="@+id/simpleModeSection"

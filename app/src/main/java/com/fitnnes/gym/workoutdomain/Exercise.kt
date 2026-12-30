@@ -56,7 +56,8 @@ data class Exercise(
     var coolDownTime: Int = 0,
     var colorHex: String? = null,
     var createdAt: Long = System.currentTimeMillis(),
-    var extraMedia: List<MediaItem> = emptyList()
+    var extraMedia: List<MediaItem> = emptyList(),
+    var prepareEnabled: Boolean = true
 ) : Parcelable {
 
     /** Media principal (mediaUri) + las extra, en orden. */

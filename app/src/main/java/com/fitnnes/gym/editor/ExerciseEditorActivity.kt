@@ -168,6 +168,7 @@ class ExerciseEditorActivity : AppCompatActivity() {
         customModeSection.visibility = if (exercise.useCustomIntervals) View.VISIBLE else View.GONE
         tvRoundsValue.text = exercise.rounds.coerceAtLeast(1).toString()
         intervalAdapter.submitList(exercise.customSequence)
+        findViewById<SwitchCompat>(R.id.switchPrepare).isChecked = exercise.prepareEnabled
 
         btnDeleteExercise.visibility = if (isNew) View.GONE else View.VISIBLE
 
@@ -609,6 +610,7 @@ class ExerciseEditorActivity : AppCompatActivity() {
             exercise.exerciseType = ExerciseType.HIIT
         }
 
+        exercise.prepareEnabled = findViewById<SwitchCompat>(R.id.switchPrepare).isChecked
         Repository.upsertExercise(exercise)
         finish()
     }
