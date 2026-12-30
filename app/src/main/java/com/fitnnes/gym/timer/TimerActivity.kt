@@ -752,8 +752,15 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     }
 
     private fun updateRecordSetButton() {
-        val count = timerService?.getRecordedSetsForCurrentExercise()?.size ?: 0
-        btnRecordSet.text = if (count > 0) "+ Serie ($count)" else "+ Serie"
+        val state = timerService?.getTimerState()
+        if (state != null && state.sets > 0) {
+            // Mostrar serie actual/total configurado en el intervalo
+            btnRecordSet.text = "+ Serie (${state.currentSet}/${state.sets})"
+        } else {
+            // Mostrar contador de series registradas manualmente
+            val count = timerService?.getRecordedSetsForCurrentExercise()?.size ?: 0
+            btnRecordSet.text = if (count > 0) "+ Serie ($count)" else "+ Serie"
+        }
     }
 
     private fun goToMenu() {
