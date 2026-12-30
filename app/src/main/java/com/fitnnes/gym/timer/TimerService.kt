@@ -56,7 +56,12 @@ data class TimerState(
     val stepNumber: Int = 1,
     val stepCount: Int = 1,
     val exerciseRemaining: Int = 0,
-    val mediaItems: List<MediaItem> = emptyList()
+    val mediaItems: List<MediaItem> = emptyList(),
+    // Campos para indicador visual de series
+    val sets: Int = 0,
+    val currentSet: Int = 1,
+    val targetReps: Int = 0,
+    val weight: Float? = null
 )
 
 interface TimerListener {
@@ -638,6 +643,12 @@ class TimerService : Service() {
         val hasPrev = stepIndex > 0 || currentExerciseIndex > 0
         val hasNext = stepIndex < steps.size - 1 || currentExerciseIndex < planExercises.size - 1
 
+        // Obtener información de series del intervalo actual si es weighted
+        val sets = if (step?.isWeighted == true) step.sets else 0
+        val currentSet = if (step?.isWeighted == true) currentRound.coerceAtMost(step.sets) else 1
+        val targetReps = step?.targetReps ?: 0
+        val weight = step?.weight
+
         return TimerState(
             phase = currentPhase,
             stepLabel = if (isManualRest) "Descanso entre series" else (step?.label ?: ""),
@@ -662,7 +673,11 @@ class TimerService : Service() {
             repetitions = step?.repetitions,
             stepNumber = stepIndex + 1,
             stepCount = steps.size.coerceAtLeast(1),
-            exerciseRemaining = remainingTime + steps.drop(stepIndex + 1).sumOf { it.duration }
+            exerciseRemaining = remainingTime + steps.drop(stepIndex + 1).sumOf { it.duration },
+            sets = sets,
+            currentSet = currentSet,
+            targetReps = targetReps,
+            weight = weight
         )
     }
 

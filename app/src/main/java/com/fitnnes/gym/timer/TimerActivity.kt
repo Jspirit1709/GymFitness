@@ -56,6 +56,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var tvPlanTime: TextView
     private lateinit var tvPlanName: TextView
     private lateinit var tvPlanProgress: TextView
+    private lateinit var setsIndicator: LinearLayout
     private lateinit var btnPauseResume: ImageButton
     private lateinit var btnSkipStart: ImageButton
     private lateinit var btnPrevious: ImageButton
@@ -166,6 +167,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvPlanTime = findViewById(R.id.tvPlanTime)
         tvPlanName = findViewById(R.id.tvPlanName)
         tvPlanProgress = findViewById(R.id.tvPlanProgress)
+        setsIndicator = findViewById(R.id.setsIndicator)
         btnPauseResume = findViewById(R.id.btnPauseResume)
         btnSkipStart = findViewById(R.id.btnSkipStart)
         btnPrevious = findViewById(R.id.btnPrevious)
@@ -334,6 +336,9 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         updateRecordSetButton()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
         tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
+
+        // Actualizar indicador visual de series
+        updateSetsIndicator(state)
 
         val phaseName = when (state.phase) {
             TimerPhase.PREPARE -> "Prepare"
@@ -673,6 +678,40 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         val sec = seconds % 60
         return if (h > 0) String.format("%d:%02d:%02d", h, m, sec)
         else String.format("%02d:%02d", m, sec)
+    }
+
+    private fun updateSetsIndicator(state: TimerState) {
+        if (state.sets > 0) {
+            setsIndicator.visibility = View.VISIBLE
+            setsIndicator.removeAllViews()
+
+            val size = (32 * resources.displayMetrics.density).toInt()
+            val margin = (6 * resources.displayMetrics.density).toInt()
+
+            for (i in 1..state.sets) {
+                val view = View(this)
+                val params = LinearLayout.LayoutParams(size, size)
+                params.setMargins(margin, 0, margin, 0)
+                view.layoutParams = params
+
+                // Colorear cuadrados completados y el actual
+                if (i < state.currentSet) {
+                    view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
+                    view.alpha = 0.6f
+                } else if (i == state.currentSet) {
+                    view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
+                    view.alpha = 1.0f
+                } else {
+                    view.setBackgroundColor(ContextCompat.getColor(this, android.R.color.transparent))
+                    view.background = ContextCompat.getDrawable(this, R.drawable.bg_dot)
+                    view.alpha = 0.4f
+                }
+
+                setsIndicator.addView(view)
+            }
+        } else {
+            setsIndicator.visibility = View.GONE
+        }
     }
 
     private fun refreshDayTimer() {
