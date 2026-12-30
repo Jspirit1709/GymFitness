@@ -53,6 +53,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var tvRemainingSmall: TextView
     private lateinit var tvDayTimer: TextView
     private lateinit var tvNextExercise: TextView
+    private lateinit var tvExerciseInfo: TextView
     private lateinit var tvPlanTime: TextView
     private lateinit var tvPlanName: TextView
     private lateinit var tvPlanProgress: TextView
@@ -165,6 +166,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvRemainingSmall = findViewById(R.id.tvRemainingSmall)
         tvDayTimer = findViewById(R.id.tvDayTimer)
         tvNextExercise = findViewById(R.id.tvNextExercise)
+        tvExerciseInfo = findViewById(R.id.tvExerciseInfo)
         tvPlanTime = findViewById(R.id.tvPlanTime)
         tvPlanName = findViewById(R.id.tvPlanName)
         tvPlanProgress = findViewById(R.id.tvPlanProgress)
@@ -338,6 +340,17 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         updateRecordSetButton()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
         tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
+
+        // Mostrar información de peso y reps si está configurado
+        if (state.weight != null && state.weight > 0 && state.targetReps > 0) {
+            tvExerciseInfo.visibility = View.VISIBLE
+            tvExerciseInfo.text = "${state.weight}kg · ${state.targetReps} reps"
+        } else if (state.targetReps > 0) {
+            tvExerciseInfo.visibility = View.VISIBLE
+            tvExerciseInfo.text = "${state.targetReps} reps"
+        } else {
+            tvExerciseInfo.visibility = View.GONE
+        }
 
         // Actualizar indicador visual de series
         updateSetsIndicator(state)

@@ -132,6 +132,17 @@
                     android:textColor="#B8FFFFFF"
                     android:textSize="13sp"
                     tools:text="Next: Push Ups" />
+
+                <!-- Información de peso y reps (para ejercicios de fuerza) -->
+                <TextView
+                    android:id="@+id/tvExerciseInfo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#B8FFFFFF"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    tools:text="20kg · 10 reps" />
             </LinearLayout>
 
         </FrameLayout>
