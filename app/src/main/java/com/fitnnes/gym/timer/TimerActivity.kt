@@ -57,6 +57,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     private lateinit var tvPlanName: TextView
     private lateinit var tvPlanProgress: TextView
     private lateinit var setsIndicator: LinearLayout
+    private lateinit var setsIndicatorMain: LinearLayout
     private lateinit var btnPauseResume: ImageButton
     private lateinit var btnSkipStart: ImageButton
     private lateinit var btnPrevious: ImageButton
@@ -168,6 +169,7 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvPlanName = findViewById(R.id.tvPlanName)
         tvPlanProgress = findViewById(R.id.tvPlanProgress)
         setsIndicator = findViewById(R.id.setsIndicator)
+        setsIndicatorMain = findViewById(R.id.setsIndicatorMain)
         btnPauseResume = findViewById(R.id.btnPauseResume)
         btnSkipStart = findViewById(R.id.btnSkipStart)
         btnPrevious = findViewById(R.id.btnPrevious)
@@ -682,35 +684,47 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
 
     private fun updateSetsIndicator(state: TimerState) {
         if (state.sets > 0) {
-            setsIndicator.visibility = View.VISIBLE
-            setsIndicator.removeAllViews()
+            // Mostrar indicador principal (en lugar del botón + Serie)
+            setsIndicatorMain.visibility = View.VISIBLE
+            btnRecordSet.visibility = View.GONE
+            updateSetsIndicatorView(setsIndicatorMain, state)
 
-            val size = (32 * resources.displayMetrics.density).toInt()
-            val margin = (6 * resources.displayMetrics.density).toInt()
-
-            for (i in 1..state.sets) {
-                val view = View(this)
-                val params = LinearLayout.LayoutParams(size, size)
-                params.setMargins(margin, 0, margin, 0)
-                view.layoutParams = params
-
-                // Colorear cuadrados completados y el actual
-                if (i < state.currentSet) {
-                    view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
-                    view.alpha = 0.6f
-                } else if (i == state.currentSet) {
-                    view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
-                    view.alpha = 1.0f
-                } else {
-                    view.setBackgroundColor(ContextCompat.getColor(this, android.R.color.transparent))
-                    view.background = ContextCompat.getDrawable(this, R.drawable.bg_dot)
-                    view.alpha = 0.4f
-                }
-
-                setsIndicator.addView(view)
-            }
-        } else {
+            // Ocultar indicador superior (ya no se usa)
             setsIndicator.visibility = View.GONE
+        } else {
+            // Sin series configuradas: mostrar botón + Serie para registro manual
+            setsIndicatorMain.visibility = View.GONE
+            btnRecordSet.visibility = View.VISIBLE
+            setsIndicator.visibility = View.GONE
+        }
+    }
+
+    private fun updateSetsIndicatorView(container: LinearLayout, state: TimerState) {
+        container.removeAllViews()
+
+        val size = (24 * resources.displayMetrics.density).toInt()
+        val margin = (4 * resources.displayMetrics.density).toInt()
+
+        for (i in 1..state.sets) {
+            val view = View(this)
+            val params = LinearLayout.LayoutParams(size, size)
+            params.setMargins(margin, 0, margin, 0)
+            view.layoutParams = params
+
+            // Colorear cuadrados completados y el actual
+            if (i < state.currentSet) {
+                view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
+                view.alpha = 0.6f
+            } else if (i == state.currentSet) {
+                view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
+                view.alpha = 1.0f
+            } else {
+                view.setBackgroundColor(ContextCompat.getColor(this, android.R.color.transparent))
+                view.background = ContextCompat.getDrawable(this, R.drawable.bg_dot)
+                view.alpha = 0.4f
+            }
+
+            container.addView(view)
         }
     }
 
