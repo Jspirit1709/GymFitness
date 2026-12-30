@@ -12,7 +12,8 @@ data class SetRecord(
     val setNumber: Int,
     val weight: Float,
     val reps: Int,
-    val completed: Boolean = true
+    val completed: Boolean = true,
+    val targetReps: Int = 0 // 0 = registro sin objetivo
 )
 
 data class WorkoutSession(

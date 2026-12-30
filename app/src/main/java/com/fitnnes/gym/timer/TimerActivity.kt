@@ -16,6 +16,7 @@ import android.webkit.WebView
 import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.MediaController
 import android.widget.ProgressBar
@@ -169,9 +170,9 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvExerciseInfo = findViewById(R.id.tvExerciseInfo)
         tvPlanTime = findViewById(R.id.tvPlanTime)
         tvPlanName = findViewById(R.id.tvPlanName)
-        tvPlanProgress = findViewById(R.id.tvPlanProgress)
-        setsIndicator = findViewById(R.id.setsIndicator)
-        setsIndicatorMain = findViewById(R.id.setsIndicatorMain)
+        tvPlanProgress = findViewById<TextView>(R.id.tvPlanProgress)
+        setsIndicator = findViewById<LinearLayout>(R.id.setsIndicator)
+        setsIndicatorMain = findViewById<LinearLayout>(R.id.setsIndicatorMain)
         btnPauseResume = findViewById(R.id.btnPauseResume)
         btnSkipStart = findViewById(R.id.btnSkipStart)
         btnPrevious = findViewById(R.id.btnPrevious)
@@ -193,6 +194,12 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
             val w = timerService?.getCurrentPlanPrescription()?.targetWeight ?: 60f
             PlateCalculatorDialog(this, w).show()
             true
+        }
+        findViewById<View>(R.id.btnRepsMinus).setOnClickListener { if (!controlsLocked) timerService?.adjustReps(-1) }
+        findViewById<View>(R.id.btnRepsPlus).setOnClickListener { if (!controlsLocked) timerService?.adjustReps(1) }
+        findViewById<View>(R.id.btnPlates).setOnClickListener {
+            val w = timerService?.getTimerState()?.weight ?: 0f
+            if (!controlsLocked && w > 0f) PlateCalculatorDialog(this, w).show()
         }
         progressBar = findViewById(R.id.progressBar)
         ivPhaseIcon = findViewById(R.id.ivPhaseIcon)
@@ -341,13 +348,11 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
         tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
 
-        // Mostrar información de peso y reps si está configurado
-        if (state.weight != null && state.weight > 0 && state.targetReps > 0) {
+        // Serie actual, peso, reps y cuántas faltan
+        if (state.sets > 0) {
+            val kg = state.weight?.takeIf { it > 0f }?.let { " · ${it}kg" } ?: ""
             tvExerciseInfo.visibility = View.VISIBLE
-            tvExerciseInfo.text = "${state.weight}kg · ${state.targetReps} reps"
-        } else if (state.targetReps > 0) {
-            tvExerciseInfo.visibility = View.VISIBLE
-            tvExerciseInfo.text = "${state.targetReps} reps"
+            tvExerciseInfo.text = "Serie ${state.currentSet}/${state.sets}$kg · ${state.targetReps} reps · faltan ${state.sets - state.setsDone}"
         } else {
             tvExerciseInfo.visibility = View.GONE
         }
@@ -696,48 +701,34 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
     }
 
     private fun updateSetsIndicator(state: TimerState) {
-        if (state.sets > 0) {
-            // Mostrar indicador principal (en lugar del botón + Serie)
-            setsIndicatorMain.visibility = View.VISIBLE
-            btnRecordSet.visibility = View.GONE
-            updateSetsIndicatorView(setsIndicatorMain, state)
-
-            // Ocultar indicador superior (ya no se usa)
-            setsIndicator.visibility = View.GONE
-        } else {
-            // Sin series configuradas: mostrar botón + Serie para registro manual
-            setsIndicatorMain.visibility = View.GONE
-            btnRecordSet.visibility = View.VISIBLE
-            setsIndicator.visibility = View.GONE
-        }
+        btnRecordSet.visibility = View.GONE
+        setsIndicator.visibility = View.GONE
+        findViewById<View>(R.id.setsPanel).visibility = if (state.sets > 0) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.tvRepsDone).text = "${state.reps} reps"
+        findViewById<View>(R.id.btnPlates).visibility = if ((state.weight ?: 0f) > 0f) View.VISIBLE else View.GONE
+        if (state.sets > 0) updateSetsIndicatorView(setsIndicatorMain, state)
     }
 
     private fun updateSetsIndicatorView(container: LinearLayout, state: TimerState) {
         container.removeAllViews()
 
-        val size = (24 * resources.displayMetrics.density).toInt()
-        val margin = (4 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val size = ((if (state.sets > 6) 16 else 24) * density).toInt()
+        val margin = (3 * density).toInt()
 
         for (i in 1..state.sets) {
-            val view = View(this)
+            val square = View(this)
             val params = LinearLayout.LayoutParams(size, size)
             params.setMargins(margin, 0, margin, 0)
-            view.layoutParams = params
-
-            // Colorear cuadrados completados y el actual
-            if (i < state.currentSet) {
-                view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
-                view.alpha = 0.6f
-            } else if (i == state.currentSet) {
-                view.setBackgroundColor(ContextCompat.getColor(this, R.color.white))
-                view.alpha = 1.0f
-            } else {
-                view.setBackgroundColor(ContextCompat.getColor(this, android.R.color.transparent))
-                view.background = ContextCompat.getDrawable(this, R.drawable.bg_dot)
-                view.alpha = 0.4f
-            }
-
-            container.addView(view)
+            square.layoutParams = params
+            square.setBackgroundResource(
+                when {
+                    i <= state.setsDone -> R.drawable.bg_set_done
+                    i == state.setsDone + 1 -> R.drawable.bg_set_current
+                    else -> R.drawable.bg_set_pending
+                }
+            )
+            container.addView(square)
         }
     }
 

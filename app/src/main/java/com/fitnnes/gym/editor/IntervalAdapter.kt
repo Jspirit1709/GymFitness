@@ -49,9 +49,10 @@ class IntervalAdapter(
 
         fun bind(interval: CustomInterval, position: Int) {
             tvName.text = interval.name.ifBlank { "Intervalo" }
+            val weight = interval.weight
             tvDetail.text = when {
-                interval.isWeighted && interval.sets > 0 -> {
-                    val weightStr = if (interval.weight != null && interval.weight > 0) " · ${interval.weight}kg" else ""
+                interval.isWeighted || interval.sets > 1 -> {
+                    val weightStr = if (weight != null && weight > 0) " · ${weight}kg" else ""
                     "${interval.sets}x${interval.targetReps}$weightStr"
                 }
                 interval.repetitions != null -> {

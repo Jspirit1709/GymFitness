@@ -26,6 +26,7 @@ import com.fitnnes.gym.data.Repository
 import com.fitnnes.gym.workoutdomain.CustomInterval
 import com.fitnnes.gym.workoutdomain.Exercise
 import com.fitnnes.gym.workoutdomain.ExerciseType
+import com.fitnnes.gym.workoutdomain.IndividualSetConfig
 import com.fitnnes.gym.workoutdomain.MediaType
 import com.fitnnes.gym.workoutdomain.MediaItem
 import com.fitnnes.gym.workoutdomain.PhaseType
@@ -482,11 +483,9 @@ class ExerciseEditorActivity : AppCompatActivity() {
             setPadding(48, 32, 48, 16)
         }
 
-        val setsToConfigure = if (currentSets.isEmpty()) {
-            // Inicializar con valores base
-            (1..totalSets).map { IndividualSetConfig(it, baseWeight, baseReps) }
-        } else {
-            currentSets
+        // Una fila por serie: conserva lo ya configurado y completa con los valores base
+        val setsToConfigure = (1..totalSets.coerceIn(1, 20)).map {
+            currentSets.getOrNull(it - 1) ?: IndividualSetConfig(it, baseWeight, baseReps)
         }
 
         for (setConfig in setsToConfigure) {
@@ -511,11 +510,11 @@ class ExerciseEditorActivity : AppCompatActivity() {
 
             val weightLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                layout_weight = 1f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             weightLayout.addView(TextView(this).apply {
                 text = "Peso (kg)"
-                textSize = 12sp
+                textSize = 12f
                 setPadding(0, 0, 0, 4)
             })
             val etWeight = EditText(this).apply {
@@ -529,12 +528,12 @@ class ExerciseEditorActivity : AppCompatActivity() {
 
             val repsLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                layout_weight = 1f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setPadding(16, 0, 0, 0)
             }
             repsLayout.addView(TextView(this).apply {
                 text = "Reps"
-                textSize = 12sp
+                textSize = 12f
                 setPadding(0, 0, 0, 4)
             })
             val etReps = EditText(this).apply {
@@ -552,7 +551,7 @@ class ExerciseEditorActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Configurar series individuales")
-            .setView(layout)
+            .setView(android.widget.ScrollView(this).apply { addView(layout) })
             .setPositiveButton("Guardar") { _, _ ->
                 // Recoger valores de los EditTexts
                 val updatedSets = mutableListOf<IndividualSetConfig>()

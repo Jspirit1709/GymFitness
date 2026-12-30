@@ -29,7 +29,14 @@ data class TimerStep(
     val repetitions: Int? = null,
     val mediaUri: String? = null,
     val mediaType: MediaType = MediaType.NONE,
-    val extraMedia: List<MediaItem> = emptyList()
+    val extraMedia: List<MediaItem> = emptyList(),
+    // Campos para ejercicios de fuerza
+    val isWeighted: Boolean = false,
+    val sets: Int = 0,
+    val targetReps: Int = 0,
+    val weight: Float? = null,
+    val setIndex: Int = 0, // 1..sets; 0 = no es parte de una serie
+    val round: Int = 1
 )
 
 data class TimerState(
@@ -61,7 +68,9 @@ data class TimerState(
     val sets: Int = 0,
     val currentSet: Int = 1,
     val targetReps: Int = 0,
-    val weight: Float? = null
+    val weight: Float? = null,
+    val setsDone: Int = 0,
+    val reps: Int = 0
 )
 
 interface TimerListener {
@@ -91,6 +100,8 @@ class TimerService : Service() {
 
     private var steps: List<TimerStep> = emptyList()
     private var stepIndex = 0
+    private val completedSetSteps = sortedSetOf<Int>()
+    private val actualReps = mutableMapOf<Int, Int>() // paso -> reps hechas
     private var currentRound = 1
     private var totalRounds = 1
 
@@ -222,13 +233,59 @@ class TimerService : Service() {
         val ex = planExercises.getOrNull(currentExerciseIndex) ?: return finishTimer()
         steps = buildSteps(ex)
         stepIndex = 0
+        completedSetSteps.clear()
+        actualReps.clear()
         currentRound = 1
         totalRounds = if (ex.useCustomIntervals) ex.rounds else 1
         sessionStartElapsed = planElapsedSeconds
         runStep(startPaused)
     }
 
+    /** Paso de serie que se puede corregir: el actual, o el anterior si estamos descansando. */
+    private fun editableSetIndex(): Int? {
+        val step = steps.getOrNull(stepIndex) ?: return null
+        if (step.setIndex <= 0) return null
+        return if (step.phase == TimerPhase.REST) stepIndex - 1 else stepIndex
+    }
+
+    fun adjustReps(delta: Int) {
+        val index = editableSetIndex() ?: return
+        val current = actualReps[index] ?: steps[index].targetReps
+        actualReps[index] = (current + delta).coerceIn(0, 200)
+        notifyState()
+    }
+
+    /** Series, reps, peso y descanso definidos en la rutina del día. */
+    private fun buildPlanSteps(ex: Exercise): List<TimerStep>? {
+        if (exercisePlan?.isStructured() != true) return null
+        val item = getCurrentPlanPrescription() ?: return null
+        if (item.sets <= 0) return null
+        val base = if (ex.useCustomIntervals) ex.customSequence.firstOrNull { it.phaseType == PhaseType.WORK } else null
+        val list = mutableListOf(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
+        for (set in 1..item.sets) {
+            val step = TimerStep(
+                phase = TimerPhase.WORK,
+                duration = base?.time ?: ex.workTime,
+                label = base?.name?.ifBlank { null } ?: ex.name,
+                mediaUri = base?.mediaUri,
+                mediaType = base?.mediaType ?: MediaType.NONE,
+                extraMedia = base?.extraMedia ?: emptyList(),
+                isWeighted = true,
+                sets = item.sets,
+                targetReps = item.targetReps,
+                weight = item.targetWeight,
+                setIndex = set
+            )
+            list.add(step)
+            if (set < item.sets && item.restSeconds > 0) {
+                list.add(step.copy(phase = TimerPhase.REST, duration = item.restSeconds, label = "Descanso entre series"))
+            }
+        }
+        return list
+    }
+
     private fun buildSteps(ex: Exercise): List<TimerStep> {
+        buildPlanSteps(ex)?.let { return it }
         val list = mutableListOf<TimerStep>()
         if (ex.useCustomIntervals && ex.customSequence.isNotEmpty()) {
             list.add(TimerStep(TimerPhase.PREPARE, minOf(ex.prepareTime, 5).coerceAtLeast(3), "Prepárate"))
@@ -241,17 +298,32 @@ class TimerService : Service() {
                         PhaseType.COOL_DOWN -> TimerPhase.COOL_DOWN
                         PhaseType.TRANSITION -> TimerPhase.TRANSITION
                     }
-                    list.add(
-                        TimerStep(
+                    val isStrength = phase == TimerPhase.WORK &&
+                        (interval.sets > 1 || (interval.weight ?: 0f) > 0f || interval.individualSets.isNotEmpty())
+                    val totalSets = if (isStrength) interval.sets.coerceAtLeast(1) else 1
+                    for (set in 1..totalSets) {
+                        val custom = interval.individualSets.getOrNull(set - 1)
+                        val step = TimerStep(
                             phase = phase,
                             duration = interval.time,
                             label = interval.name.ifBlank { defaultLabel(phase) },
                             repetitions = interval.repetitions,
                             mediaUri = interval.mediaUri,
                             mediaType = interval.mediaType,
-                        extraMedia = interval.extraMedia ?: emptyList()
+                            extraMedia = interval.extraMedia ?: emptyList(),
+                            isWeighted = isStrength,
+                            sets = if (isStrength) totalSets else 0,
+                            targetReps = if (isStrength) custom?.reps ?: interval.targetReps else 0,
+                            weight = if (isStrength) custom?.weight ?: interval.weight else null,
+                            setIndex = if (isStrength) set else 0,
+                            round = round
                         )
-                    )
+                        list.add(step)
+                        // Descanso entre series
+                        if (set < totalSets && ex.restTime > 0) {
+                            list.add(step.copy(phase = TimerPhase.REST, duration = ex.restTime, label = "Descanso entre series", repetitions = null))
+                        }
+                    }
                 }
             }
         } else {
@@ -329,7 +401,13 @@ class TimerService : Service() {
             override fun onFinish() {
                 remainingTime = 0
                 notifyState()
-                if (isYoutubeStep) {
+                if (!isManualRest && isSetStep(steps.getOrNull(stepIndex))) {
+                    // Serie: espera a que el usuario pulse Siguiente o Play
+                    waitingAtPhaseEnd = true
+                    isPaused = true
+                    isRunning = false
+                    notifyState()
+                } else if (isYoutubeStep) {
                     // No avanzamos solos: el video de YouTube manda. Esperamos el aviso
                     // real de fin de video (onYoutubeVideoEnded, desde TimerActivity) o,
                     // si el bridge falla del todo, la red de seguridad de 3 horas.
@@ -361,6 +439,7 @@ class TimerService : Service() {
      * avanza directo.
      */
     fun onYoutubeVideoEnded() {
+        if (isSetStep(steps.getOrNull(stepIndex))) return // la serie avanza solo con Siguiente
         youtubeSafetyTimer?.cancel()
         countDownTimer?.cancel()
         advanceStep()
@@ -376,6 +455,7 @@ class TimerService : Service() {
             runStep()
             return
         }
+        markSetDone()
         planElapsedSeconds += steps.getOrNull(stepIndex)?.duration ?: 0
         stepIndex++
         if (stepIndex < steps.size) {
@@ -387,15 +467,13 @@ class TimerService : Service() {
     }
 
     private fun updateRoundIfNeeded() {
-        val ex = getCurrentExercise() ?: return
-        if (ex.useCustomIntervals && ex.customSequence.isNotEmpty()) {
-            val introSteps = 1 // paso de "prepárate" inicial
-            val perRound = ex.customSequence.size
-            val idxIntoRounds = stepIndex - introSteps
-            if (idxIntoRounds >= 0) {
-                currentRound = (idxIntoRounds / perRound) + 1
-            }
-        }
+        currentRound = steps.getOrNull(stepIndex)?.round ?: 1
+    }
+
+    private fun isSetStep(step: TimerStep?) = step != null && step.setIndex > 0 && step.phase == TimerPhase.WORK
+
+    private fun markSetDone() {
+        if (isSetStep(steps.getOrNull(stepIndex))) completedSetSteps.add(stepIndex)
     }
 
     private fun onExerciseFinished() {
@@ -413,7 +491,12 @@ class TimerService : Service() {
     private fun logSession() {
         val ex = getCurrentExercise() ?: return
         val duration = planElapsedSeconds - sessionStartElapsed
-        val recordedSets = recordedSetsByExercise[ex.id]?.toList() ?: emptyList()
+        val doneSets = completedSetSteps.mapNotNull { index ->
+            steps.getOrNull(index)?.let {
+                com.fitnnes.gym.data.SetRecord(it.setIndex, it.weight ?: 0f, actualReps[index] ?: it.targetReps, targetReps = it.targetReps)
+            }
+        }
+        val recordedSets = (recordedSetsByExercise[ex.id] ?: emptyList<com.fitnnes.gym.data.SetRecord>()) + doneSets
         if (duration <= 0 && recordedSets.isEmpty()) return
         Repository.addSession(
             WorkoutSession(
@@ -502,6 +585,7 @@ class TimerService : Service() {
     fun skipPhase() {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
+        markSetDone()
         planElapsedSeconds += (steps.getOrNull(stepIndex)?.duration ?: 0) - remainingTime
         remainingTime = 0
         stepIndex++
@@ -518,6 +602,8 @@ class TimerService : Service() {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
         stepIndex = 0
+        completedSetSteps.clear()
+        actualReps.clear()
         currentRound = 1
         planElapsedSeconds = sessionStartElapsed
         runStep(startPaused)
@@ -533,6 +619,8 @@ class TimerService : Service() {
         youtubeSafetyTimer?.cancel()
         if (stepIndex > 0) {
             stepIndex--
+            completedSetSteps.removeAll { it >= stepIndex }
+            actualReps.keys.removeAll { it >= stepIndex }
             planElapsedSeconds = (planElapsedSeconds - (steps.getOrNull(stepIndex)?.duration ?: 0)).coerceAtLeast(0)
             updateRoundIfNeeded()
             runStep(startPaused = false)
@@ -549,6 +637,8 @@ class TimerService : Service() {
     fun nextStep() {
         countDownTimer?.cancel()
         youtubeSafetyTimer?.cancel()
+        if (isManualRest) { advanceStep(); return }
+        markSetDone()
         planElapsedSeconds += (steps.getOrNull(stepIndex)?.duration ?: 0) - remainingTime
         stepIndex++
         if (stepIndex < steps.size) {
@@ -645,9 +735,10 @@ class TimerService : Service() {
 
         // Obtener información de series del intervalo actual si es weighted
         val sets = if (step?.isWeighted == true) step.sets else 0
-        val currentSet = if (step?.isWeighted == true) currentRound.coerceAtMost(step.sets) else 1
-        val targetReps = step?.targetReps ?: 0
-        val weight = step?.weight
+        val currentSet = if (step?.isWeighted == true) step.setIndex else 1
+        val setsDone = if (step?.isWeighted == true) {
+            if (step.phase == TimerPhase.REST || stepIndex in completedSetSteps) step.setIndex else step.setIndex - 1
+        } else 0
 
         return TimerState(
             phase = currentPhase,
@@ -677,7 +768,9 @@ class TimerService : Service() {
             sets = sets,
             currentSet = currentSet,
             targetReps = targetReps,
-            weight = weight
+            weight = weight,
+            setsDone = setsDone,
+            reps = editableSetIndex()?.let { actualReps[it] ?: steps[it].targetReps } ?: targetReps
         )
     }
 

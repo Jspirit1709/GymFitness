@@ -44,6 +44,7 @@ object Repository {
         loadProgressionConfigs()
         loadBodyWeights()
         purgeSeededDefaultsOnce()
+        addBaseExercisesOnce()
         initialized = true
     }
 
@@ -132,17 +133,23 @@ object Repository {
                 ?.safeDays()
                 ?.flatMap { it.items ?: emptyList() }
                 ?.find { it.exerciseId == session.exerciseId }
-            val targetReps = planItem?.targetReps ?: config.repTarget
+            // Si alguna serie no llegó a su objetivo, cuenta como fallo
+            val failed = completedSets.firstOrNull { it.reps < it.targetReps }
+            val refWeight = if (bestSet.targetReps > 0) maxWeight else bestSet.weight
+            val refReps = failed?.reps ?: bestSet.reps
+            val targetReps = failed?.targetReps
+                ?: bestSet.targetReps.takeIf { it > 0 }
+                ?: planItem?.targetReps ?: config.repTarget
 
             val (nextWeight, isDeload) = calculateNextWeight(
-                currentWeight = bestSet.weight,
-                currentReps = bestSet.reps,
+                currentWeight = refWeight,
+                currentReps = refReps,
                 targetReps = targetReps,
                 failures = prev.failures,
                 config = config
             )
             val newFailures = when {
-                bestSet.reps >= targetReps -> 0
+                refReps >= targetReps -> 0
                 isDeload -> 0
                 else -> prev.failures + 1
             }
@@ -150,8 +157,8 @@ object Repository {
 
             updateProgress(
                 prev.copy(
-                    lastWeight = bestSet.weight,
-                    lastReps = bestSet.reps,
+                    lastWeight = refWeight,
+                    lastReps = refReps,
                     lastDateMillis = session.dateMillis,
                     failures = newFailures,
                     deloadCount = newDeloadCount,
@@ -159,6 +166,20 @@ object Repository {
                     personalRecordReps = maxOf(prev.personalRecordReps, maxReps)
                 )
             )
+
+            // Sin rutina: el nuevo peso se guarda en el editor del ejercicio
+            val delta = kotlin.math.round(nextWeight * 2f) / 2f - refWeight
+            if (refWeight > 0f && session.planId == null && delta != 0f && bestSet.targetReps > 0) {
+                getExercise(session.exerciseId)?.let { exercise ->
+                    exercise.customSequence.forEach { interval ->
+                        interval.weight?.takeIf { it > 0f }?.let { interval.weight = (it + delta).coerceAtLeast(0f) }
+                        interval.individualSets = interval.individualSets.map {
+                            if (it.weight > 0f) it.copy(weight = (it.weight + delta).coerceAtLeast(0f)) else it
+                        }
+                    }
+                    upsertExercise(exercise)
+                }
+            }
 
             // Actualiza el peso objetivo en la rutina para la próxima sesión si hubo cambio
             if (bestSet.weight > 0f && session.planId != null) {
@@ -469,5 +490,16 @@ object Repository {
             savePlans()
         }
         prefs.edit().putBoolean(KEY_DEFAULTS_PURGED, true).apply()
+    }
+    /** Agrega la lista base una sola vez, al final, sin tocar ni duplicar lo que ya existe. */
+    private fun addBaseExercisesOnce() {
+        if (prefs.getBoolean("base_exercises_added", false)) return
+        val ids = exercises.map { it.id }.toHashSet()
+        val names = exercises.map { it.name.trim().lowercase() }.toHashSet()
+        val missing = BaseExercises.all().filter { it.id !in ids && it.name.lowercase() !in names }
+        missing.forEachIndexed { index, exercise -> exercise.createdAt = (missing.size - index).toLong() }
+        exercises.addAll(missing)
+        saveExercises()
+        prefs.edit().putBoolean("base_exercises_added", true).apply()
     }
 }
