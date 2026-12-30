@@ -86,7 +86,7 @@ object CornerCamera {
                         val h = if (rotation % 180 == 0) proxy.height else proxy.width
                         detector.process(InputImage.fromMediaImage(media, rotation))
                             .addOnSuccessListener { pose ->
-                                lines.setPose(pose, w, h, false)
+                                lines.setPose(pose, w, h, front)
                                 track(pose, w)
                             }
                             .addOnCompleteListener { proxy.close() }
