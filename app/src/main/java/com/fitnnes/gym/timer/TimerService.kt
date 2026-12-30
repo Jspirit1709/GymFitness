@@ -129,7 +129,7 @@ class TimerService : Service() {
         override fun run() {
             waitingSeconds = if (waitingAtPhaseEnd) waitingSeconds + 1 else 0
             val training = (isRunning && !isPaused) || (waitingAtPhaseEnd && waitingSeconds <= 180)
-            if (training && !com.fitnnes.gym.camera.CornerCamera.idle) AppPrefs.addTodayActiveSecond()
+            if (training) AppPrefs.addTodayActiveSecond()
             dayHandler.postDelayed(this, 1000L)
         }
     }
