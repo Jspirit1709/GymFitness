@@ -104,18 +104,11 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    /** La cámara de la esquina sigue el interruptor de Ajustes en toda la app. */
+    /** La cámara de la esquina solo se usa dentro de los ejercicios (TimerActivity), no en el menú. */
     fun refreshCornerCamera() {
         val preview = findViewById<PreviewView>(R.id.cornerCameraPreview)
-        if (!AppPrefs.cornerCameraEnabled ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            preview.visibility = android.view.View.GONE
-            CornerCamera.detach()
-            return
-        }
-        CornerCamera.attach(this, preview)
+        preview.visibility = android.view.View.GONE
+        CornerCamera.detach()
     }
 
     private fun showFragment(fragment: Fragment) {

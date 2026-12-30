@@ -162,7 +162,7 @@
     <string name="alarm_perm_status">Batería: %1$s\nUso: %2$s\nNo molestar: %3$s\nAlarmas: %4$s\nNotificaciones: %5$s\nEncima del bloqueo: %6$s\nCámara: %7$s\nSobre otras apps: %8$s</string>
     <string name="alarm_perm_yes">sí</string>
     <string name="alarm_perm_no">no</string>
-    <string name="settings_corner_camera">Cámara en la esquina (mientras usas la app)</string>
+    <string name="settings_corner_camera">Cámara en la esquina (solo en ejercicios)</string>
     <string name="alarm_test_button">Probar apertura en 15 segundos</string>
     <string name="alarm_test_scheduled">Prueba lista: en 15 segundos se abre sola en tus ejercicios</string>
 </resources>

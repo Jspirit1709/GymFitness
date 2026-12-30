@@ -55,19 +55,20 @@ object CornerCamera {
             return
         }
         view.visibility = android.view.View.VISIBLE
+        view.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        lastMove = SystemClock.elapsedRealtime()
+        lastFrame = 0L
+        points = emptyMap()
         try {
             val future = ProcessCameraProvider.getInstance(activity)
             future.addListener({
                 runCatching {
                     val p = future.get()
                     provider = p
+                    p.unbindAll()
                     val prev = Preview.Builder().build()
                     prev.setSurfaceProvider(view.surfaceProvider)
-                    // Desvincula el preview anterior (si venía de otra pantalla)
-                    // antes de atar este a el ciclo de vida de la activity.
-                    preview?.let { p.unbind(it) }
                     preview = prev
-                    analysis?.let { p.unbind(it) }
                     overlay?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
                     val lines = PoseOverlayView(activity)
                     overlay = lines
@@ -85,7 +86,6 @@ object CornerCamera {
                         val h = if (rotation % 180 == 0) proxy.height else proxy.width
                         detector.process(InputImage.fromMediaImage(media, rotation))
                             .addOnSuccessListener { pose ->
-                                // La vista previa ya está en espejo y las líneas van dentro.
                                 lines.setPose(pose, w, h, false)
                                 track(pose, w)
                             }
@@ -94,16 +94,21 @@ object CornerCamera {
                     analysis = frames
                     val front = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
                     view.scaleX = if (front) -1f else 1f
+                    lines.scaleX = view.scaleX
                     p.bindToLifecycle(
                         activity,
                         if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
                         prev,
                         frames
                     )
-                    view.addView(
-                        lines,
-                        android.widget.FrameLayout.LayoutParams(-1, -1)
-                    )
+                    val parent = view.parent as? android.view.ViewGroup
+                    if (parent != null) {
+                        val lp = android.widget.FrameLayout.LayoutParams(view.layoutParams)
+                        parent.addView(lines, lp)
+                        lines.bringToFront()
+                    } else {
+                        view.addView(lines, android.widget.FrameLayout.LayoutParams(-1, -1))
+                    }
                 }.onFailure { Log.w(TAG, "No se pudo abrir la cámara", it) }
             }, ContextCompat.getMainExecutor(activity))
         } catch (e: Exception) {
@@ -135,9 +140,8 @@ object CornerCamera {
         lastFrame = 0L
         lastMove = 0L
         points = emptyMap()
-        runCatching { analysis?.let { provider?.unbind(it) } }
-        runCatching {
-            preview?.let { provider?.unbind(it) }
-        }
+        overlay?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        overlay = null
+        runCatching { provider?.unbindAll() }
     }
 }
