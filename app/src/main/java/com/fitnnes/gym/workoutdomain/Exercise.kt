@@ -25,7 +25,15 @@ data class CustomInterval(
     var weight: Float? = null, // Peso en kg o lb
     var isWeighted: Boolean = false, // Si es true, se puede registrar peso/reps
     var sets: Int = 1, // Cantidad de series
-    var targetReps: Int = 10 // Repeticiones objetivo por serie
+    var targetReps: Int = 10, // Repeticiones objetivo por serie
+    var individualSets: List<IndividualSetConfig> = emptyList() // Configuración individual por serie
+) : Parcelable
+
+@Parcelize
+data class IndividualSetConfig(
+    val setNumber: Int,
+    val weight: Float,
+    val reps: Int
 ) : Parcelable
 
 @Parcelize

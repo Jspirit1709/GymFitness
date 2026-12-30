@@ -137,6 +137,20 @@
         </LinearLayout>
     </GridLayout>
 
+    <!-- Botón para configurar series individuales -->
+    <TextView
+        android:id="@+id/btnConfigureIndividualSets"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_button_outline"
+        android:gravity="center"
+        android:padding="12dp"
+        android:text="Configurar series individuales"
+        android:textColor="@color/primary"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

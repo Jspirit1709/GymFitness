@@ -354,12 +354,14 @@ class ExerciseEditorActivity : AppCompatActivity() {
         val etSets = view.findViewById<EditText>(R.id.etIntervalSets)
         val etTargetReps = view.findViewById<EditText>(R.id.etIntervalTargetReps)
         val etWeight = view.findViewById<EditText>(R.id.etIntervalWeight)
+        val btnConfigureIndividualSets = view.findViewById<TextView>(R.id.btnConfigureIndividualSets)
         val ivIntervalMedia = view.findViewById<ImageView>(R.id.ivIntervalMediaPreview)
         val btnIntervalMedia = view.findViewById<TextView>(R.id.btnIntervalMedia)
 
         var intervalMediaUri = existing?.mediaUri
         var intervalMediaType = existing?.mediaType ?: MediaType.NONE
         var intervalExtra: List<MediaItem> = existing?.extraMedia ?: emptyList()
+        var individualSets = existing?.individualSets ?: emptyList()
 
         fun refreshIntervalMediaIcon() {
             when {
@@ -422,6 +424,18 @@ class ExerciseEditorActivity : AppCompatActivity() {
         etTargetReps.setText(existing?.targetReps?.toString() ?: "10")
         etWeight.setText(existing?.weight?.toString() ?: "")
 
+        // Diálogo para configurar series individuales
+        btnConfigureIndividualSets.setOnClickListener {
+            val totalSets = etSets.text.toString().toIntOrNull() ?: 1
+            val baseWeight = etWeight.text.toString().toFloatOrNull() ?: 0f
+            val baseReps = etTargetReps.text.toString().toIntOrNull() ?: 10
+
+            showIndividualSetsDialog(totalSets, baseWeight, baseReps, individualSets) { updatedSets ->
+                individualSets = updatedSets
+                Toast.makeText(this, "Series configuradas: ${updatedSets.size}", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         AlertDialog.Builder(this)
             .setTitle(if (existing == null) getString(R.string.add_interval) else getString(R.string.edit_exercise))
             .setView(view)
@@ -444,7 +458,8 @@ class ExerciseEditorActivity : AppCompatActivity() {
                     sets = sets,
                     targetReps = targetReps,
                     weight = weight,
-                    isWeighted = weight != null && weight > 0f
+                    isWeighted = weight != null && weight > 0f,
+                    individualSets = individualSets
                 )
 
                 val list = intervalAdapter.currentList().toMutableList()
@@ -452,6 +467,110 @@ class ExerciseEditorActivity : AppCompatActivity() {
                 intervalAdapter.submitList(list)
             }
             .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun showIndividualSetsDialog(
+        totalSets: Int,
+        baseWeight: Float,
+        baseReps: Int,
+        currentSets: List<IndividualSetConfig>,
+        onSave: (List<IndividualSetConfig>) -> Unit
+    ) {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 32, 48, 16)
+        }
+
+        val setsToConfigure = if (currentSets.isEmpty()) {
+            // Inicializar con valores base
+            (1..totalSets).map { IndividualSetConfig(it, baseWeight, baseReps) }
+        } else {
+            currentSets
+        }
+
+        for (setConfig in setsToConfigure) {
+            val setLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 12, 0, 12)
+                setBackgroundResource(R.drawable.bg_card)
+                setPadding(16, 16, 16, 16)
+            }
+
+            val tvLabel = TextView(this).apply {
+                text = "Serie ${setConfig.setNumber}"
+                textSize = 14f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            setLayout.addView(tvLabel)
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 8, 0, 0)
+            }
+
+            val weightLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layout_weight = 1f
+            }
+            weightLayout.addView(TextView(this).apply {
+                text = "Peso (kg)"
+                textSize = 12sp
+                setPadding(0, 0, 0, 4)
+            })
+            val etWeight = EditText(this).apply {
+                setText(setConfig.weight.toString())
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                background = getDrawable(R.drawable.bg_input)
+                setPadding(12, 8, 12, 8)
+            }
+            weightLayout.addView(etWeight)
+            row.addView(weightLayout)
+
+            val repsLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layout_weight = 1f
+                setPadding(16, 0, 0, 0)
+            }
+            repsLayout.addView(TextView(this).apply {
+                text = "Reps"
+                textSize = 12sp
+                setPadding(0, 0, 0, 4)
+            })
+            val etReps = EditText(this).apply {
+                setText(setConfig.reps.toString())
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                background = getDrawable(R.drawable.bg_input)
+                setPadding(12, 8, 12, 8)
+            }
+            repsLayout.addView(etReps)
+            row.addView(repsLayout)
+
+            setLayout.addView(row)
+            layout.addView(setLayout)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Configurar series individuales")
+            .setView(layout)
+            .setPositiveButton("Guardar") { _, _ ->
+                // Recoger valores de los EditTexts
+                val updatedSets = mutableListOf<IndividualSetConfig>()
+                var setNum = 1
+                for (i in 0 until layout.childCount) {
+                    val setLayout = layout.getChildAt(i) as LinearLayout
+                    val row = setLayout.getChildAt(1) as LinearLayout
+                    val weightLayout = row.getChildAt(0) as LinearLayout
+                    val repsLayout = row.getChildAt(1) as LinearLayout
+                    val etWeight = weightLayout.getChildAt(1) as EditText
+                    val etReps = repsLayout.getChildAt(1) as EditText
+                    val weight = etWeight.text.toString().toFloatOrNull() ?: 0f
+                    val reps = etReps.text.toString().toIntOrNull() ?: 0
+                    updatedSets.add(IndividualSetConfig(setNum++, weight, reps))
+                }
+                onSave(updatedSets)
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
