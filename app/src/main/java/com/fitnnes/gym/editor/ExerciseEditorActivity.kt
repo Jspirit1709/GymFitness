@@ -351,6 +351,9 @@ class ExerciseEditorActivity : AppCompatActivity() {
         val spinner = view.findViewById<Spinner>(R.id.spinnerPhaseType)
         val etDuration = view.findViewById<EditText>(R.id.etIntervalDuration)
         val etReps = view.findViewById<EditText>(R.id.etIntervalRepetitions)
+        val etSets = view.findViewById<EditText>(R.id.etIntervalSets)
+        val etTargetReps = view.findViewById<EditText>(R.id.etIntervalTargetReps)
+        val etWeight = view.findViewById<EditText>(R.id.etIntervalWeight)
         val ivIntervalMedia = view.findViewById<ImageView>(R.id.ivIntervalMediaPreview)
         val btnIntervalMedia = view.findViewById<TextView>(R.id.btnIntervalMedia)
 
@@ -415,6 +418,9 @@ class ExerciseEditorActivity : AppCompatActivity() {
         spinner.setSelection(phaseValues.indexOf(existing?.phaseType ?: PhaseType.WORK).coerceAtLeast(0))
         etDuration.setText((existing?.time ?: 30).toString())
         etReps.setText(existing?.repetitions?.toString() ?: "")
+        etSets.setText(existing?.sets?.toString() ?: "1")
+        etTargetReps.setText(existing?.targetReps?.toString() ?: "10")
+        etWeight.setText(existing?.weight?.toString() ?: "")
 
         AlertDialog.Builder(this)
             .setTitle(if (existing == null) getString(R.string.add_interval) else getString(R.string.edit_exercise))
@@ -423,6 +429,9 @@ class ExerciseEditorActivity : AppCompatActivity() {
                 val name = etIntervalName.text.toString().trim()
                 val duration = etDuration.text.toString().toIntOrNull() ?: 30
                 val reps = etReps.text.toString().toIntOrNull()
+                val sets = etSets.text.toString().toIntOrNull() ?: 1
+                val targetReps = etTargetReps.text.toString().toIntOrNull() ?: 10
+                val weight = etWeight.text.toString().toFloatOrNull()
                 val phase = phaseValues[spinner.selectedItemPosition]
                 val interval = CustomInterval(
                     name = name,
@@ -431,7 +440,11 @@ class ExerciseEditorActivity : AppCompatActivity() {
                     repetitions = reps,
                     mediaUri = intervalMediaUri,
                     mediaType = intervalMediaType,
-                    extraMedia = intervalExtra
+                    extraMedia = intervalExtra,
+                    sets = sets,
+                    targetReps = targetReps,
+                    weight = weight,
+                    isWeighted = weight != null && weight > 0f
                 )
 
                 val list = intervalAdapter.currentList().toMutableList()

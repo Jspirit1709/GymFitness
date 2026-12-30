@@ -49,10 +49,17 @@ class IntervalAdapter(
 
         fun bind(interval: CustomInterval, position: Int) {
             tvName.text = interval.name.ifBlank { "Intervalo" }
-            tvDetail.text = if (interval.repetitions != null) {
-                "↑ ${interval.repetitions} Repeticiones"
-            } else {
-                "↗ ${TimeFormat.mmss(interval.time)}"
+            tvDetail.text = when {
+                interval.isWeighted && interval.sets > 0 -> {
+                    val weightStr = if (interval.weight != null && interval.weight > 0) " · ${interval.weight}kg" else ""
+                    "${interval.sets}x${interval.targetReps}$weightStr"
+                }
+                interval.repetitions != null -> {
+                    "↑ ${interval.repetitions} Repeticiones"
+                }
+                else -> {
+                    "↗ ${TimeFormat.mmss(interval.time)}"
+                }
             }
             ivMediaBadge.visibility = if (interval.mediaUri.isNullOrBlank()) View.GONE else View.VISIBLE
 

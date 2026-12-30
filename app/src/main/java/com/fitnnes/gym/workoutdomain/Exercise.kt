@@ -23,7 +23,9 @@ data class CustomInterval(
     var extraMedia: List<MediaItem> = emptyList(),
     // Campos para ejercicios de fuerza (integración Liftosaur)
     var weight: Float? = null, // Peso en kg o lb
-    var isWeighted: Boolean = false // Si es true, se puede registrar peso/reps
+    var isWeighted: Boolean = false, // Si es true, se puede registrar peso/reps
+    var sets: Int = 1, // Cantidad de series
+    var targetReps: Int = 10 // Repeticiones objetivo por serie
 ) : Parcelable
 
 @Parcelize
