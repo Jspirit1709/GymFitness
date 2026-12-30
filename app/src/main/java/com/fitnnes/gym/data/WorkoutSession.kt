@@ -2,6 +2,12 @@ package com.fitnnes.gym.data
 
 import java.util.UUID
 
+data class BodyWeightEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val dateMillis: Long = System.currentTimeMillis(),
+    val weight: Float
+)
+
 data class SetRecord(
     val setNumber: Int,
     val weight: Float,

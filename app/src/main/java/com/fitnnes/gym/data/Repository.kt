@@ -19,6 +19,7 @@ object Repository {
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_PROGRESS = "progress"
     private const val KEY_PROGRESSION_CONFIG = "progression_config"
+    private const val KEY_BODY_WEIGHTS = "body_weights"
     private const val KEY_DEFAULTS_PURGED = "defaults_purged"
 
     private lateinit var prefs: SharedPreferences
@@ -29,6 +30,7 @@ object Repository {
     private val sessions = mutableListOf<WorkoutSession>()
     private val progressMap = mutableMapOf<String, ExerciseProgress>()
     private val progressionConfigs = mutableMapOf<String, ProgressionConfig>()
+    private val bodyWeights = mutableListOf<BodyWeightEntry>()
 
     private var initialized = false
 
@@ -40,6 +42,7 @@ object Repository {
         loadSessions()
         loadProgress()
         loadProgressionConfigs()
+        loadBodyWeights()
         purgeSeededDefaultsOnce()
         initialized = true
     }
@@ -412,6 +415,33 @@ object Repository {
 
     private fun saveProgressionConfigs() {
         prefs.edit().putString(KEY_PROGRESSION_CONFIG, gson.toJson(progressionConfigs)).apply()
+    }
+
+    // ---------- Peso corporal ----------
+
+    fun getBodyWeights(): List<BodyWeightEntry> = bodyWeights.sortedByDescending { it.dateMillis }
+
+    fun addBodyWeight(weight: Float) {
+        if (weight <= 0f) return
+        bodyWeights.add(0, BodyWeightEntry(weight = weight))
+        saveBodyWeights()
+    }
+
+    fun deleteBodyWeight(id: String) {
+        bodyWeights.removeAll { it.id == id }
+        saveBodyWeights()
+    }
+
+    private fun loadBodyWeights() {
+        val json = prefs.getString(KEY_BODY_WEIGHTS, null) ?: return
+        val type = object : TypeToken<List<BodyWeightEntry>>() {}.type
+        runCatching { gson.fromJson<List<BodyWeightEntry>>(json, type) }.getOrNull()?.let {
+            bodyWeights.clear(); bodyWeights.addAll(it)
+        }
+    }
+
+    private fun saveBodyWeights() {
+        prefs.edit().putString(KEY_BODY_WEIGHTS, gson.toJson(bodyWeights)).apply()
     }
 
     /**

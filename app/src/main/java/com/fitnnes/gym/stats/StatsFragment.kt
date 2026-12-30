@@ -50,6 +50,9 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
     private lateinit var btnMonthNext: ImageButton
     private lateinit var calendarWeekHeader: LinearLayout
     private lateinit var calendarGrid: GridLayout
+    private lateinit var cardBodyWeight: View
+    private lateinit var tvBodyWeightLatest: TextView
+    private lateinit var btnLogBodyWeight: TextView
     private val monthYearFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -70,6 +73,12 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         btnMonthNext = view.findViewById(R.id.btnMonthNext)
         calendarWeekHeader = view.findViewById(R.id.calendarWeekHeader)
         calendarGrid = view.findViewById(R.id.calendarGrid)
+        cardBodyWeight = view.findViewById(R.id.cardBodyWeight)
+        tvBodyWeightLatest = view.findViewById(R.id.tvBodyWeightLatest)
+        btnLogBodyWeight = view.findViewById(R.id.btnLogBodyWeight)
+
+        btnLogBodyWeight.setOnClickListener { showLogBodyWeightOverlay() }
+        cardBodyWeight.setOnClickListener { showBodyWeightHistoryOverlay() }
 
         statAdapter = StatExerciseAdapter { row ->
             if (row.exerciseId.isNotBlank()) {
@@ -180,6 +189,89 @@ class StatsFragment : Fragment(R.layout.fragment_stats) {
         buildChart(start, sessions)
         buildExerciseList(sessions)
         buildCalendar(monthOffset)
+        refreshBodyWeightCard()
+    }
+
+    private fun refreshBodyWeightCard() {
+        val entries = Repository.getBodyWeights()
+        val unit = if (AppPrefs.weightUnitIsKg) "kg" else "lb"
+        val latest = entries.firstOrNull()
+        tvBodyWeightLatest.text = if (latest != null) {
+            "${latest.weight} $unit · ${SimpleDateFormat("dd/MM", Locale.getDefault()).format(Date(latest.dateMillis))}"
+        } else {
+            "Sin registro"
+        }
+    }
+
+    private fun showLogBodyWeightOverlay() {
+        val unit = if (AppPrefs.weightUnitIsKg) "kg" else "lb"
+        val latest = Repository.getBodyWeights().firstOrNull()?.weight
+        val input = android.widget.EditText(requireContext()).apply {
+            hint = "Ej. 74.5"
+            latest?.let { setText(it.toString()) }
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        val box = LinearLayout(requireContext()).apply {
+            setPadding(56, 24, 56, 8)
+            addView(input)
+        }
+        android.app.AlertDialog.Builder(requireContext())
+            .setTitle("Registrar peso ($unit)")
+            .setView(box)
+            .setPositiveButton("Guardar") { _, _ ->
+                val w = input.text.toString().toFloatOrNull()
+                if (w != null && w > 0f) {
+                    Repository.addBodyWeight(w)
+                    refreshBodyWeightCard()
+                }
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
+    }
+
+    private fun showBodyWeightHistoryOverlay() {
+        val entries = Repository.getBodyWeights()
+        val unit = if (AppPrefs.weightUnitIsKg) "kg" else "lb"
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 24, 40, 12)
+        }
+        val chart = com.fitnnes.gym.history.ProgressChartView(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (160 * density).toInt()
+            )
+        }
+        val fmt = SimpleDateFormat("dd/MM", Locale.getDefault())
+        chart.setData(
+            entries.sortedBy { it.dateMillis }.map {
+                com.fitnnes.gym.history.ChartPoint(fmt.format(Date(it.dateMillis)), it.weight)
+            },
+            unit
+        )
+        container.addView(chart)
+
+        val fullFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        val summary = if (entries.isEmpty()) {
+            "Aún no has registrado tu peso corporal."
+        } else {
+            entries.take(10).joinToString("\n") {
+                "${fullFmt.format(Date(it.dateMillis))} — ${it.weight} $unit"
+            }
+        }
+        container.addView(TextView(requireContext()).apply {
+            text = summary
+            textSize = 13f
+            setPadding(8, 20, 8, 4)
+        })
+
+        android.app.AlertDialog.Builder(requireContext())
+            .setTitle("Historial de peso corporal")
+            .setView(container)
+            .setPositiveButton("+ Registrar") { _, _ -> showLogBodyWeightOverlay() }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
     /** Encabezado fijo lun-dom arriba de la grilla del calendario. */
