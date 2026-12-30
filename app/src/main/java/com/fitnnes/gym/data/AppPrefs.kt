@@ -139,6 +139,35 @@ object AppPrefs {
         get() = prefs.getBoolean("warmup_front_camera", true)
         set(value) = prefs.edit().putBoolean("warmup_front_camera", value).apply()
 
+    // ---------- Rest timers (integración Liftosaur) ----------
+
+    /** Tiempo de descanso por defecto entre series (segundos). */
+    var defaultRestTime: Int
+        get() = prefs.getInt("default_rest_time", 90)
+        set(value) = prefs.edit().putInt("default_rest_time", value.coerceIn(10, 600)).apply()
+
+    /** Si está activo, envía notificación cuando termina el descanso. */
+    var restNotificationEnabled: Boolean
+        get() = prefs.getBoolean("rest_notification_enabled", true)
+        set(value) = prefs.edit().putBoolean("rest_notification_enabled", value).apply()
+
+    // ---------- Calculadora de discos (integración Liftosaur) ----------
+
+    /** Unidad de peso: true = kg, false = lb. */
+    var weightUnitIsKg: Boolean
+        get() = prefs.getBoolean("weight_unit_kg", true)
+        set(value) = prefs.edit().putBoolean("weight_unit_kg", value).apply()
+
+    /** Peso de la barra olímpica (kg o lb según weightUnitIsKg). */
+    var barWeight: Float
+        get() = prefs.getFloat("bar_weight", if (weightUnitIsKg) 20f else 45f)
+        set(value) = prefs.edit().putFloat("bar_weight", value).apply()
+
+    /** Discos disponibles (en kg o lb según weightUnitIsKg), separados por comas. */
+    var availablePlates: String
+        get() = prefs.getString("available_plates", if (weightUnitIsKg) "1.25,2.5,5,10,15,20,25" else "2.5,5,10,25,35,45") ?: ""
+        set(value) = prefs.edit().putString("available_plates", value).apply()
+
     // ---------- Desbloqueo con ejercicio por día ----------
 
     fun getUnlockReps(day: Int) = prefs.getInt("unlock_reps_$day", 1)
