@@ -739,6 +739,8 @@ class TimerService : Service() {
         val setsDone = if (step?.isWeighted == true) {
             if (step.phase == TimerPhase.REST || stepIndex in completedSetSteps) step.setIndex else step.setIndex - 1
         } else 0
+        val targetReps = step?.targetReps ?: 0
+        val weight = step?.weight
 
         return TimerState(
             phase = currentPhase,
