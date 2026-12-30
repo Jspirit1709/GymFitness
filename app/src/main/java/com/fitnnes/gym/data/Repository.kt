@@ -123,15 +123,60 @@ object Repository {
             val bestSet = completedSets.maxByOrNull { it.weight * it.reps } ?: completedSets.last()
             val maxWeight = completedSets.maxOf { it.weight }
             val maxReps = completedSets.maxOf { it.reps }
+
+            val config = getProgressionConfig(session.exerciseId)
+            val planItem = session.planId?.let { getPlan(it) }
+                ?.safeDays()
+                ?.flatMap { it.items ?: emptyList() }
+                ?.find { it.exerciseId == session.exerciseId }
+            val targetReps = planItem?.targetReps ?: config.repTarget
+
+            val (nextWeight, isDeload) = calculateNextWeight(
+                currentWeight = bestSet.weight,
+                currentReps = bestSet.reps,
+                targetReps = targetReps,
+                failures = prev.failures,
+                config = config
+            )
+            val newFailures = when {
+                bestSet.reps >= targetReps -> 0
+                isDeload -> 0
+                else -> prev.failures + 1
+            }
+            val newDeloadCount = if (isDeload) prev.deloadCount + 1 else prev.deloadCount
+
             updateProgress(
                 prev.copy(
                     lastWeight = bestSet.weight,
                     lastReps = bestSet.reps,
                     lastDateMillis = session.dateMillis,
+                    failures = newFailures,
+                    deloadCount = newDeloadCount,
                     personalRecordWeight = maxOf(prev.personalRecordWeight, maxWeight),
                     personalRecordReps = maxOf(prev.personalRecordReps, maxReps)
                 )
             )
+
+            // Actualiza el peso objetivo en la rutina para la próxima sesión si hubo cambio
+            if (bestSet.weight > 0f && session.planId != null) {
+                getPlan(session.planId)?.let { plan ->
+                    if (plan.safeDays().isNotEmpty()) {
+                        val roundedNext = (kotlin.math.round(nextWeight * 2f) / 2f).coerceAtLeast(0f)
+                        plan.days = plan.safeDays().map { day ->
+                            day.copy(
+                                items = (day.items ?: emptyList()).map { item ->
+                                    if (item.exerciseId == session.exerciseId) {
+                                        item.copy(targetWeight = roundedNext)
+                                    } else {
+                                        item
+                                    }
+                                }
+                            )
+                        }
+                        savePlans()
+                    }
+                }
+            }
         }
     }
 
@@ -160,6 +205,22 @@ object Repository {
     fun setProgressionConfig(config: ProgressionConfig) {
         progressionConfigs[config.exerciseId] = config
         saveProgressionConfigs()
+    }
+
+    fun getSuggestedNextWeight(exerciseId: String, targetRepsOverride: Int? = null): Pair<Float, Boolean>? {
+        val progress = progressMap[exerciseId] ?: return null
+        if (progress.lastWeight <= 0f) return null
+        val config = getProgressionConfig(exerciseId)
+        val target = targetRepsOverride ?: config.repTarget
+        val (next, isDeload) = calculateNextWeight(
+            currentWeight = progress.lastWeight,
+            currentReps = progress.lastReps,
+            targetReps = target,
+            failures = progress.failures,
+            config = config
+        )
+        val rounded = (kotlin.math.round(next * 2f) / 2f).coerceAtLeast(0f)
+        return rounded to isDeload
     }
 
     fun getSessionsForExercise(exerciseId: String): List<WorkoutSession> {

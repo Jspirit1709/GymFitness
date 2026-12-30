@@ -160,7 +160,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
     }
 
     private fun showExerciseOptionsOverlay(exercise: Exercise) {
-        val options = arrayOf("Entrenar ahora", "Ver historial y PRs", "Editar ejercicio")
+        val options = arrayOf("Entrenar ahora", "Ver historial y PRs", "Configurar progresión", "Editar ejercicio")
         android.app.AlertDialog.Builder(requireContext())
             .setTitle(exercise.name)
             .setItems(options) { _, which ->
@@ -170,9 +170,54 @@ class LibraryFragment : Fragment(R.layout.fragment_library) {
                         android.content.Intent(requireContext(), com.fitnnes.gym.history.ExerciseHistoryActivity::class.java)
                             .putExtra("exercise_id", exercise.id)
                     )
-                    2 -> startActivity(ExerciseEditorActivity.editIntent(requireContext(), exercise.id))
+                    2 -> showProgressionConfigOverlay(exercise)
+                    3 -> startActivity(ExerciseEditorActivity.editIntent(requireContext(), exercise.id))
                 }
             }
+            .show()
+    }
+
+    private fun showProgressionConfigOverlay(exercise: Exercise) {
+        val config = Repository.getProgressionConfig(exercise.id)
+        val layout = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(56, 28, 56, 12)
+        }
+        fun addField(label: String, value: String, decimal: Boolean = false): EditText {
+            layout.addView(TextView(requireContext()).apply {
+                text = label
+                textSize = 12f
+                setPadding(0, 12, 0, 4)
+            })
+            return EditText(requireContext()).apply {
+                setText(value)
+                inputType = if (decimal) {
+                    android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                } else {
+                    android.text.InputType.TYPE_CLASS_NUMBER
+                }
+                layout.addView(this)
+            }
+        }
+        val etInc = addField("Incremento al cumplir reps (kg)", config.weightIncrement.toString(), decimal = true)
+        val etTargetReps = addField("Reps objetivo", config.repTarget.toString())
+        val etMaxFail = addField("Fallos antes de deload", config.maxFailures.toString())
+        val etDeloadPct = addField("Porcentaje de deload (ej. 90)", (config.deloadPercentage * 100).toInt().toString())
+
+        android.app.AlertDialog.Builder(requireContext())
+            .setTitle("Progresión · ${exercise.name}")
+            .setView(layout)
+            .setPositiveButton("Guardar") { _, _ ->
+                Repository.setProgressionConfig(
+                    config.copy(
+                        weightIncrement = (etInc.text.toString().toFloatOrNull() ?: config.weightIncrement).coerceAtLeast(0.5f),
+                        repTarget = (etTargetReps.text.toString().toIntOrNull() ?: config.repTarget).coerceIn(1, 100),
+                        maxFailures = (etMaxFail.text.toString().toIntOrNull() ?: config.maxFailures).coerceIn(1, 10),
+                        deloadPercentage = ((etDeloadPct.text.toString().toIntOrNull() ?: 90).coerceIn(50, 99)) / 100f
+                    )
+                )
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
             .show()
     }
 

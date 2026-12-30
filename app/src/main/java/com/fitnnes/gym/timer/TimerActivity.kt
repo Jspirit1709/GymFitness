@@ -676,7 +676,9 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         val prescription = service.getCurrentPlanPrescription()
         val progress = Repository.getProgress(ex.id)
 
+        val suggestedNext = Repository.getSuggestedNextWeight(ex.id, prescription?.targetReps)?.first
         val suggestedWeight = prescription?.targetWeight?.takeIf { it > 0f }
+            ?: suggestedNext?.takeIf { it > 0f }
             ?: progress?.lastWeight?.takeIf { it > 0f }
             ?: 0f
         val suggestedReps = prescription?.targetReps

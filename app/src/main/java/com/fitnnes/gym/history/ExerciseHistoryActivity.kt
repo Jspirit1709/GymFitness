@@ -56,7 +56,11 @@ class ExerciseHistoryActivity : AppCompatActivity() {
         val sessions = exerciseId?.let { Repository.getSessionsForExercise(it) } ?: emptyList()
         val progress = exerciseId?.let { Repository.getProgress(it) }
 
-        tvCurrentWeight.text = progress?.lastWeight?.let { "Último: ${it}kg" } ?: "Sin datos"
+        val suggested = exerciseId?.let { Repository.getSuggestedNextWeight(it) }
+        val nextText = suggested?.let { (w, deload) ->
+            if (deload) " · Siguiente: ${w}kg (Deload)" else " · Siguiente: ${w}kg"
+        } ?: ""
+        tvCurrentWeight.text = (progress?.lastWeight?.let { "Último: ${it}kg" } ?: "Sin datos") + nextText
         tvPRWeight.text = progress?.personalRecordWeight?.let { "PR Peso: ${it}kg" } ?: "PR Peso: -"
         tvPRReps.text = progress?.personalRecordReps?.let { "PR Reps: $it" } ?: "PR Reps: -"
 
