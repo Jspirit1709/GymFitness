@@ -303,17 +303,21 @@ class TimerService : Service() {
                     val totalSets = if (isStrength) interval.sets.coerceAtLeast(1) else 1
                     for (set in 1..totalSets) {
                         val custom = interval.individualSets.getOrNull(set - 1)
+                        val reps = custom?.reps
+                            ?: interval.targetReps.takeIf { it != 10 }
+                            ?: interval.repetitions
+                            ?: 10
                         val step = TimerStep(
                             phase = phase,
                             duration = interval.time,
                             label = interval.name.ifBlank { defaultLabel(phase) },
-                            repetitions = interval.repetitions,
+                            repetitions = if (isStrength) reps else interval.repetitions,
                             mediaUri = interval.mediaUri,
                             mediaType = interval.mediaType,
                             extraMedia = interval.extraMedia ?: emptyList(),
                             isWeighted = isStrength,
                             sets = if (isStrength) totalSets else 0,
-                            targetReps = if (isStrength) custom?.reps ?: interval.targetReps else 0,
+                            targetReps = if (isStrength) reps else 0,
                             weight = if (isStrength) custom?.weight ?: interval.weight else null,
                             setIndex = if (isStrength) set else 0,
                             round = round

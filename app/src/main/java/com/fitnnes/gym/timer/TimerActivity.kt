@@ -195,8 +195,6 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
             PlateCalculatorDialog(this, w).show()
             true
         }
-        findViewById<View>(R.id.btnRepsMinus).setOnClickListener { if (!controlsLocked) timerService?.adjustReps(-1) }
-        findViewById<View>(R.id.btnRepsPlus).setOnClickListener { if (!controlsLocked) timerService?.adjustReps(1) }
         findViewById<View>(R.id.btnPlates).setOnClickListener {
             val w = timerService?.getTimerState()?.weight ?: 0f
             if (!controlsLocked && w > 0f) PlateCalculatorDialog(this, w).show()
@@ -346,7 +344,8 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         syncCenterVisibility()
         updateRecordSetButton()
         tvMediaInfo.text = listOfNotNull(repsText, formatTime(state.currentTime)).joinToString("   ·   ")
-        tvSet.text = getString(R.string.set_format, state.stepNumber, state.stepCount)
+        tvSet.text = if (state.sets > 0) getString(R.string.set_format, state.currentSet, state.sets)
+            else getString(R.string.set_format, state.stepNumber, state.stepCount)
 
         // Serie actual, peso, reps y cuántas faltan
         if (state.sets > 0) {
@@ -704,7 +703,6 @@ class TimerActivity : AppCompatActivity(), ServiceConnection, TimerListener {
         btnRecordSet.visibility = View.GONE
         setsIndicator.visibility = View.GONE
         findViewById<View>(R.id.setsPanel).visibility = if (state.sets > 0) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.tvRepsDone).text = "${state.reps} reps"
         findViewById<View>(R.id.btnPlates).visibility = if ((state.weight ?: 0f) > 0f) View.VISIBLE else View.GONE
         if (state.sets > 0) updateSetsIndicatorView(setsIndicatorMain, state)
     }
