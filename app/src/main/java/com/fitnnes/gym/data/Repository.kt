@@ -308,6 +308,13 @@ object Repository {
         // Calendario marcado a mano
         val newDays = ManualWorkoutDays.addAll(parsed.manualDays)
 
+        // Peso corporal: solo los que no existen (por id)
+        val knownWeightIds = bodyWeights.map { it.id }.toHashSet()
+        val newBodyWeights = parsed.bodyWeights.filter { knownWeightIds.add(it.id) }
+        bodyWeights.addAll(newBodyWeights)
+        bodyWeights.sortByDescending { it.dateMillis }
+        saveBodyWeights()
+
         // Ajustes
         val restored = AppPrefs.restore(parsed.settings)
 
@@ -371,7 +378,8 @@ object Repository {
             manualDays = ManualWorkoutDays.getAll(),
             settings = AppPrefs.snapshot(),
             progress = progressMap,
-            progressionConfigs = progressionConfigs
+            progressionConfigs = progressionConfigs,
+            bodyWeights = bodyWeights
         )
     }
 

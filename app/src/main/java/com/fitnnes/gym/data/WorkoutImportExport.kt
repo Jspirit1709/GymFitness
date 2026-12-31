@@ -8,6 +8,7 @@ import com.fitnnes.gym.workoutdomain.ExerciseType
 import com.fitnnes.gym.workoutdomain.MediaItem
 import com.fitnnes.gym.workoutdomain.MediaType
 import com.fitnnes.gym.workoutdomain.PhaseType
+import com.fitnnes.gym.workoutdomain.IndividualSetConfig
 import java.util.UUID
 
 data class ImportIntervalDto(
@@ -19,7 +20,10 @@ data class ImportIntervalDto(
     val manualRepetitions: Int? = null,
     // Campos nuevos para integración Liftosaur
     val weight: Float? = null,
-    val isWeighted: Boolean = false
+    val isWeighted: Boolean = false,
+    val sets: Int = 1,
+    val targetReps: Int = 10,
+    val individualSets: List<IndividualSetConfig>? = null
 )
 
 data class ImportExerciseDto(
@@ -41,7 +45,8 @@ data class ImportExerciseDto(
     val rounds: Int? = null,
     val coolDownTime: Int? = null,
     val colorHex: String? = null,
-    val createdAt: Long? = null
+    val createdAt: Long? = null,
+    val prepareEnabled: Boolean? = null
 )
 
 data class ImportProgramExerciseItemDto(
@@ -84,7 +89,14 @@ data class ImportSetDto(
     val setNumber: Int,
     val weight: Float,
     val reps: Int,
-    val completed: Boolean = true
+    val completed: Boolean = true,
+    val targetReps: Int = 0
+)
+
+data class ImportBodyWeightDto(
+    val id: String,
+    val weight: Float,
+    val dateMillis: Long
 )
 
 /** Un ajuste de la app: type = bool | int | long | float | string. */
@@ -113,7 +125,8 @@ data class ImportRootDto(
     val settings: Map<String, ImportSettingDto>? = null,
     // Campos nuevos para integración Liftosaur
     val progress: Map<String, ImportProgressDto>? = null,
-    val progressionConfigs: Map<String, ImportProgressionConfigDto>? = null
+    val progressionConfigs: Map<String, ImportProgressionConfigDto>? = null,
+    val bodyWeights: List<ImportBodyWeightDto>? = null
 )
 
 data class ImportProgressDto(
@@ -145,7 +158,8 @@ class ParsedBackup(
     val settings: Map<String, ImportSettingDto>,
     val isFullBackup: Boolean,
     val progress: Map<String, ExerciseProgress> = emptyMap(),
-    val progressionConfigs: Map<String, ProgressionConfig> = emptyMap()
+    val progressionConfigs: Map<String, ProgressionConfig> = emptyMap(),
+    val bodyWeights: List<BodyWeightEntry> = emptyList()
 )
 
 object WorkoutImportExport {
@@ -188,7 +202,7 @@ object WorkoutImportExport {
         }
         val sessions = (root?.sessions ?: emptyList()).mapNotNull { s ->
             val date = s.dateMillis ?: return@mapNotNull null
-            val sets = s.sets?.map { SetRecord(it.setNumber, it.weight, it.reps, it.completed) } ?: emptyList()
+            val sets = s.sets?.map { SetRecord(it.setNumber, it.weight, it.reps, it.completed, it.targetReps) } ?: emptyList()
             WorkoutSession(
                 id = s.id ?: UUID.randomUUID().toString(),
                 exerciseId = s.exerciseId ?: "",
@@ -201,6 +215,9 @@ object WorkoutImportExport {
                 planId = s.planId,
                 bodyWeight = s.bodyWeight
             )
+        }
+        val bodyWeights = (root?.bodyWeights ?: emptyList()).map { dto ->
+            BodyWeightEntry(id = dto.id, weight = dto.weight, dateMillis = dto.dateMillis)
         }
         val progress = (root?.progress ?: emptyMap()).mapValues { (_, dto) ->
             ExerciseProgress(
@@ -236,7 +253,8 @@ object WorkoutImportExport {
             settings = root?.settings ?: emptyMap(),
             isFullBackup = root?.formatVersion != null,
             progress = progress,
-            progressionConfigs = progressionConfigs
+            progressionConfigs = progressionConfigs,
+            bodyWeights = bodyWeights
         )
     }
 
@@ -251,7 +269,8 @@ object WorkoutImportExport {
         manualDays: Collection<String> = emptyList(),
         settings: Map<String, ImportSettingDto> = emptyMap(),
         progress: Map<String, ExerciseProgress> = emptyMap(),
-        progressionConfigs: Map<String, ProgressionConfig> = emptyMap()
+        progressionConfigs: Map<String, ProgressionConfig> = emptyMap(),
+        bodyWeights: List<BodyWeightEntry> = emptyList()
     ): String {
         val mediaList = mutableListOf<ImportMediaDto>()
         val dtoList = exercises.map { it.toDto(mediaList) }
@@ -293,7 +312,7 @@ object WorkoutImportExport {
                         dateMillis = it.dateMillis,
                         durationSeconds = it.durationSeconds,
                         calories = it.calories,
-                        sets = (it.sets as List<SetRecord>?).orEmpty().map { s -> ImportSetDto(s.setNumber, s.weight, s.reps, s.completed) },
+                        sets = (it.sets as List<SetRecord>?).orEmpty().map { s -> ImportSetDto(s.setNumber, s.weight, s.reps, s.completed, s.targetReps) },
                         planId = it.planId,
                         bodyWeight = it.bodyWeight
                     )
@@ -321,7 +340,8 @@ object WorkoutImportExport {
                         deloadPercentage = c.deloadPercentage,
                         unit = c.unit.name
                     )
-                }
+                },
+                bodyWeights = bodyWeights.map { ImportBodyWeightDto(it.id, it.weight, it.dateMillis) }.ifEmpty { null }
             )
         )
     }
@@ -415,7 +435,10 @@ object WorkoutImportExport {
                 mediaType = type,
                 extraMedia = resolveExtraMedia(interval.extraMediaIds, mediaMap),
                 weight = interval.weight,
-                isWeighted = interval.isWeighted
+                isWeighted = interval.isWeighted,
+                sets = interval.sets,
+                targetReps = interval.targetReps,
+                individualSets = interval.individualSets ?: emptyList()
             )
         } ?: emptyList()
 
@@ -444,7 +467,8 @@ object WorkoutImportExport {
             createdAt = createdAt ?: System.currentTimeMillis(),
             mediaUri = exerciseUri,
             mediaType = mediaKind,
-            extraMedia = resolveExtraMedia(extraMediaIds, mediaMap)
+            extraMedia = resolveExtraMedia(extraMediaIds, mediaMap),
+            prepareEnabled = prepareEnabled ?: true
         )
     }
 
@@ -457,7 +481,12 @@ object WorkoutImportExport {
                 name = interval.name,
                 phaseType = interval.phaseType.ordinal,
                 time = interval.time,
-                manualRepetitions = interval.repetitions
+                manualRepetitions = interval.repetitions,
+                weight = interval.weight,
+                isWeighted = interval.isWeighted,
+                sets = interval.sets,
+                targetReps = interval.targetReps,
+                individualSets = interval.individualSets
             )
         }
         val exerciseMediaId = addMediaAndGetId(mediaUri, mediaType, mediaList)
@@ -479,7 +508,8 @@ object WorkoutImportExport {
             rounds = rounds,
             coolDownTime = coolDownTime,
             colorHex = colorHex,
-            createdAt = createdAt
+            createdAt = createdAt,
+            prepareEnabled = prepareEnabled
         )
     }
 }
