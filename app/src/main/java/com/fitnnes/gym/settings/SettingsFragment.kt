@@ -136,7 +136,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             Toast.makeText(requireContext(), R.string.export_success, Toast.LENGTH_SHORT).show()
         }.onFailure { e ->
             Log.e("SettingsFragment", "Error al exportar entrenamientos", e)
-            Toast.makeText(requireContext(), R.string.export_error, Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), "No se pudo exportar: ${e.javaClass.simpleName}: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 

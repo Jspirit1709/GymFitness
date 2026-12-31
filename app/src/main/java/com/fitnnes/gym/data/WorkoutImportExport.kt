@@ -193,7 +193,7 @@ object WorkoutImportExport {
                 id = s.id ?: UUID.randomUUID().toString(),
                 exerciseId = s.exerciseId ?: "",
                 exerciseName = s.exerciseName ?: "",
-                tags = s.tags ?: emptyList(),
+                tags = (s.tags as List<String>?).orEmpty(),
                 dateMillis = date,
                 durationSeconds = s.durationSeconds ?: 0,
                 calories = s.calories ?: 0,
@@ -289,11 +289,11 @@ object WorkoutImportExport {
                         id = it.id,
                         exerciseId = it.exerciseId,
                         exerciseName = it.exerciseName,
-                        tags = it.tags,
+                        tags = (it.tags as List<String>?).orEmpty(),
                         dateMillis = it.dateMillis,
                         durationSeconds = it.durationSeconds,
                         calories = it.calories,
-                        sets = it.sets.map { s -> ImportSetDto(s.setNumber, s.weight, s.reps, s.completed) },
+                        sets = (it.sets as List<SetRecord>?).orEmpty().map { s -> ImportSetDto(s.setNumber, s.weight, s.reps, s.completed) },
                         planId = it.planId,
                         bodyWeight = it.bodyWeight
                     )
