@@ -124,12 +124,8 @@ class TimerService : Service() {
     // Contador del día: suma 1 s por cada segundo que el entrenamiento está corriendo
     // (sin contar las pausas). Sigue de un ejercicio al siguiente y se guarda por día.
     private val dayHandler = Handler(Looper.getMainLooper())
-    private var waitingSeconds = 0
     private val dayTicker = object : Runnable {
         override fun run() {
-            waitingSeconds = if (waitingAtPhaseEnd) waitingSeconds + 1 else 0
-            val training = (isRunning && !isPaused) || (waitingAtPhaseEnd && waitingSeconds <= 180)
-            if (training && !com.fitnnes.gym.camera.CornerCamera.idle) AppPrefs.addTodayActiveSecond()
             dayHandler.postDelayed(this, 1000L)
         }
     }

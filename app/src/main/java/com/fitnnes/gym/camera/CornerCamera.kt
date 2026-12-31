@@ -86,15 +86,15 @@ object CornerCamera {
                         val h = if (rotation % 180 == 0) proxy.height else proxy.width
                         detector.process(InputImage.fromMediaImage(media, rotation))
                             .addOnSuccessListener { pose ->
-                                lines.setPose(pose, w, h, front)
+                                lines.setPose(pose, w, h, lines.tag == true)
                                 track(pose, w)
                             }
                             .addOnCompleteListener { proxy.close() }
                     }
                     analysis = frames
                     val front = p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
-                    view.scaleX = if (front) -1f else 1f
-                    lines.scaleX = view.scaleX
+                    view.scaleX = 1f
+                    lines.tag = front
                     p.bindToLifecycle(
                         activity,
                         if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
@@ -103,7 +103,7 @@ object CornerCamera {
                     )
                     val parent = view.parent as? android.view.ViewGroup
                     if (parent != null) {
-                        val lp = android.widget.FrameLayout.LayoutParams(view.layoutParams)
+                        val lp = android.widget.FrameLayout.LayoutParams(view.layoutParams as android.widget.FrameLayout.LayoutParams)
                         parent.addView(lines, lp)
                         lines.bringToFront()
                     } else {
